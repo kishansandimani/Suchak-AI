@@ -1,0 +1,6 @@
+{
+  "name": "SUCHAK — Agricultural Market Intelligence",
+  "description": "Karnataka APMC crop price forecasting, supply-demand imbalance detection, net-return market advisor, what-if simulator, and Gemini-powered agricultural market assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
