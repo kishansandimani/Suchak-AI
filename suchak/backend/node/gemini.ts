@@ -202,16 +202,6 @@ ${groundedData}`;
   };
 }
 
-const ttsAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
-
 function cleanTextForSpeech(raw: string): string {
   return raw
     .replace(/```[\s\S]*?```/g, ' ')
@@ -232,6 +222,16 @@ export async function synthesizeSuchakSpeech(params: {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_API_KEY is not configured in server environment secrets.');
   }
+
+  const ttsAi = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
 
   const spokenText = cleanTextForSpeech(params.text);
   if (!spokenText) {

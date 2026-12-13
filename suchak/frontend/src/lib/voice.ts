@@ -43,10 +43,23 @@ export interface BrowserSpeechRecognition {
   stop: () => void;
 }
 
+const LANG_STORAGE_KEY = 'suchak_lang';
+
+function readInitialLanguage(): VoiceLang {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'kn' || saved === 'hi') return saved;
+  } catch {
+    // Ignore storage restrictions
+  }
+  return 'en';
+}
+
 let state: VoiceState = {
   status: 'idle',
   activeId: null,
-  language: 'en',
+  language: readInitialLanguage(),
   activePageSummary: '',
 };
 
@@ -64,6 +77,13 @@ export function getVoiceState(): VoiceState {
 }
 
 export function setVoiceLanguage(language: VoiceLang) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LANG_STORAGE_KEY, language);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
   if (state.language === language) return;
   state = { ...state, language };
   emit();

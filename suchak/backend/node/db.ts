@@ -114,5 +114,21 @@ export function initSchema(): void {
       preferred_lang TEXT NOT NULL DEFAULT 'en',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS user_trust_profiles (
+      identifier TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      organization TEXT NOT NULL,
+      apmc_kyc_score INTEGER NOT NULL DEFAULT 90,
+      reporting_score INTEGER NOT NULL DEFAULT 88,
+      reliability_score INTEGER NOT NULL DEFAULT 91,
+      community_score INTEGER NOT NULL DEFAULT 86,
+      endorsements_count INTEGER NOT NULL DEFAULT 14,
+      verified_batches INTEGER NOT NULL DEFAULT 28,
+      on_time_rate_pct REAL NOT NULL DEFAULT 96.4,
+      public_handle TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }

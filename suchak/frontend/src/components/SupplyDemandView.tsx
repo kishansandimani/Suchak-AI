@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type CropCatalogItem, type SupplyDemandResponse } from '../lib/api.ts';
 import { useRegisterPageVoiceSummary } from '../lib/voice.ts';
+import {
+  trAlertExplanation,
+  trCrop,
+  trDistrict,
+  trImbalance,
+  trMarket,
+  trRisk,
+  useI18n,
+} from '../lib/i18n.ts';
 import { MultiLineTrendChart } from './Charts.tsx';
 import { VoiceSummaryButton } from './VoiceSummaryButton.tsx';
 
@@ -23,6 +32,8 @@ export function SupplyDemandView({
     freshnessWarn: true,
     dailyDigest: true,
   });
+  const { lang, t } = useI18n();
+  const qtlUnit = lang === 'kn' ? 'ಕ್ವಿಂ' : lang === 'hi' ? 'क्विं' : 'qt';
 
   useEffect(() => {
     api.fetchCropsCatalog().then((res) => setCrops(res.crops)).catch(() => {});
@@ -55,11 +66,11 @@ export function SupplyDemandView({
       arrivalChartSeries: Array.from(byDate.values()),
       marketLineConfigs: markets.map((m, idx) => ({
         key: m,
-        label: m.replace(' APMC', ''),
+        label: trMarket(m, lang, true),
         color: palette[idx % palette.length],
       })),
     };
-  }, [data]);
+  }, [data, lang]);
 
   const counts = useMemo(() => {
     const list = data?.alerts ?? [];
@@ -74,10 +85,22 @@ export function SupplyDemandView({
   const voiceSummary = useMemo(() => {
     if (!data) return '';
     const topAlert = data.alerts[0];
+    if (lang === 'kn') {
+      const base = `ಪೂರೈಕೆ ಮತ್ತು ಬೇಡಿಕೆ ವಿಶ್ಲೇಷಣೆಯಲ್ಲಿ ${counts.oversupply} ಹೆಚ್ಚುವರಿ ಪೂರೈಕೆ, ${counts.shortage} ಕೊರತೆ, ${counts.unusual} ಅಸಾಮಾನ್ಯ ಆವಕ ಮತ್ತು ${counts.balanced} ಸಮತೋಲಿತ ಮಾರುಕಟ್ಟೆಗಳಿವೆ.`;
+      return topAlert
+        ? `${base} ಪ್ರಮುಖ ಸೂಚನೆ: ${trMarket(topAlert.marketName, 'kn')} ನಲ್ಲಿ ${trCrop(topAlert.cropSlug, 'kn')} — ${trImbalance(topAlert.imbalanceStatus, 'kn')}.`
+        : base;
+    }
+    if (lang === 'hi') {
+      const base = `आपूर्ति और मांग विश्लेषण में ${counts.oversupply} अधिशेष, ${counts.shortage} कमी, ${counts.unusual} असामान्य आवक उछाल और ${counts.balanced} संतुलित मंडियां हैं।`;
+      return topAlert
+        ? `${base} प्रमुख संकेत: ${trMarket(topAlert.marketName, 'hi')} में ${trCrop(topAlert.cropSlug, 'hi')} — ${trImbalance(topAlert.imbalanceStatus, 'hi')}।`
+        : base;
+    }
     const base = `Supply and demand monitoring shows ${counts.oversupply} potential oversupply alerts, ${counts.shortage} shortage signals, ${counts.unusual} unusual arrival spikes, and ${counts.balanced} balanced markets.`;
     if (!topAlert) return base;
     return `${base} Top signal is ${topAlert.cropName} at ${topAlert.marketName}, flagged as ${topAlert.imbalanceStatus} with ${topAlert.riskLevel} risk and latest price Rupees ${topAlert.latestModalPrice.toLocaleString('en-IN')} per quintal. Demand indices are estimated proxies based on price-arrival momentum.`;
-  }, [data, counts]);
+  }, [data, counts, lang]);
 
   useRegisterPageVoiceSummary(voiceSummary);
 
@@ -86,30 +109,30 @@ export function SupplyDemandView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-headline text-headline-lg text-dark-on-surface">
-            Supply-Demand Imbalance & Market Alerts
+            {t.supplyView.title}
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant">
-            Detecting APMC arrival surges, potential shortages, and price elasticity pressure across Karnataka.
+            {t.supplyView.subtitle}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
           <VoiceSummaryButton
             voiceId="supply-demand-voice"
             compact
-            label="Speak Alerts"
+            label={t.supplyView.speakAlerts}
             summaryText={voiceSummary}
           />
           <span className="px-2.5 py-1 rounded-full bg-dark-error-container text-dark-on-error-container">
-            Oversupply: {counts.oversupply}
+            {t.supplyView.oversupply}: {counts.oversupply}
           </span>
           <span className="px-2.5 py-1 rounded-full bg-dark-secondary-container/25 text-dark-secondary">
-            Shortage: {counts.shortage}
+            {t.supplyView.shortage}: {counts.shortage}
           </span>
           <span className="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container">
-            Spike: {counts.unusual}
+            {t.supplyView.spike}: {counts.unusual}
           </span>
           <span className="px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
-            Balanced: {counts.balanced}
+            {t.supplyView.balanced}: {counts.balanced}
           </span>
         </div>
       </div>
@@ -119,8 +142,8 @@ export function SupplyDemandView({
         <div className="bg-dark-surface-container-low border border-dark-secondary/30 rounded-xl p-4 flex items-start gap-3">
           <span className="material-symbols-outlined text-dark-secondary text-[20px] shrink-0 mt-0.5">info</span>
           <p className="font-body text-body-sm text-dark-on-surface-variant leading-relaxed">
-            <span className="font-semibold text-dark-on-surface">Transparent Demand Methodology: </span>
-            {data.methodologyNote}
+            <span className="font-semibold text-dark-on-surface">{t.supplyView.methodologyTitle}</span>
+            {lang === 'en' ? data.methodologyNote : t.supplyView.methodologyBody}
           </p>
         </div>
       )}
@@ -134,12 +157,12 @@ export function SupplyDemandView({
             aria-label="Filter by Crop"
             className="rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md text-dark-on-surface focus:border-dark-primary focus:outline-none"
           >
-            <option value="all">All Monitored Crops</option>
+            <option value="all">{t.supplyView.allMonitoredCrops}</option>
             {crops
               .filter((c) => c.record_count > 0)
               .map((c) => (
                 <option key={c.slug} value={c.slug}>
-                  {c.name}
+                  {trCrop(c.slug, lang)}
                 </option>
               ))}
           </select>
@@ -156,7 +179,7 @@ export function SupplyDemandView({
                     : 'text-dark-on-surface-variant hover:text-dark-on-surface'
                 }`}
               >
-                {r === 'all' ? 'All Risks' : `${r} Risk`}
+                {r === 'all' ? t.supplyView.allRisks : `${trRisk(r, lang)} ${t.supplyView.riskSuffix}`}
               </button>
             ))}
           </div>
@@ -168,7 +191,7 @@ export function SupplyDemandView({
             onClick={onOpenDataExplorer}
             className="font-label text-label-md text-dark-primary hover:underline"
           >
-            Check raw dataset log →
+            {t.supplyView.checkRawLog}
           </button>
         )}
       </div>
@@ -188,16 +211,16 @@ export function SupplyDemandView({
             <section className="bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-6 flex flex-col gap-4">
               <div>
                 <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                  21-Day Market-Wise Arrival Comparison ({data.chartCropSlug.toUpperCase()})
+                  {t.supplyView.arrivalTitle(trCrop(data.chartCropSlug, lang))}
                 </h2>
                 <p className="font-body text-body-sm text-dark-on-surface-variant mt-0.5">
-                  Daily physical arrivals in Quintals (qtl) across key Karnataka yards
+                  {t.supplyView.arrivalSub}
                 </p>
               </div>
               <MultiLineTrendChart
                 data={arrivalChartSeries}
                 series={marketLineConfigs}
-                unit="Quintals (qtl)"
+                unit={t.supplyView.unitsQuintals}
               />
             </section>
           )}
@@ -207,12 +230,13 @@ export function SupplyDemandView({
             <div className="xl:col-span-8 flex flex-col gap-3">
               {data.alerts.length === 0 ? (
                 <div className="bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-8 text-center text-sm text-dark-on-surface-variant">
-                  No market pairs match the current crop and risk filter.
+                  {t.supplyView.noAlertsMatch}
                 </div>
               ) : (
                 data.alerts.map((a) => {
                   const isHigh = a.riskLevel === 'High';
                   const isMod = a.riskLevel === 'Moderate';
+                  const cropDisplay = trCrop(a.cropSlug, lang);
                   return (
                     <article
                       key={a.id}
@@ -229,26 +253,26 @@ export function SupplyDemandView({
                                 : 'bg-success-container text-on-success-container'
                             }`}
                           >
-                            {a.riskLevel} Risk · {a.imbalanceStatus}
+                            {trRisk(a.riskLevel, lang)} {t.supplyView.riskSuffix} · {trImbalance(a.imbalanceStatus, lang)}
                           </span>
                           <span className="font-label text-label-lg text-dark-on-surface">
-                            {a.cropName} · {a.marketName}
+                            {cropDisplay} · {trMarket(a.marketName, lang)}
                           </span>
                         </div>
                         <span className="font-mono text-mono-sm text-dark-on-surface-variant">
-                          {a.districtName} · {a.indicatorDate}
+                          {trDistrict(a.districtName, lang)} · {a.indicatorDate}
                         </span>
                       </div>
 
                       <p className="font-body text-body-md text-dark-on-surface-variant leading-relaxed">
-                        {a.explanation}
+                        {trAlertExplanation(a, lang)}
                       </p>
 
                       <div className="grid grid-cols-3 gap-3 p-3 rounded-md bg-dark-surface-container text-xs font-mono tabular-nums">
                         <div>
-                          <span className="text-dark-on-surface-variant font-body block">3d Arrivals</span>
+                          <span className="text-dark-on-surface-variant font-body block">{t.supplyView.arrivals3d}</span>
                           <span className="text-dark-on-surface font-semibold">
-                            {a.arrivalQtl.toLocaleString('en-IN')} qt
+                            {a.arrivalQtl.toLocaleString('en-IN')} {qtlUnit}
                           </span>
                           <span className="text-dark-secondary ml-1.5">
                             ({a.arrivalChangePct >= 0 ? '+' : ''}
@@ -256,12 +280,12 @@ export function SupplyDemandView({
                           </span>
                         </div>
                         <div>
-                          <span className="text-dark-on-surface-variant font-body block">Est. Demand Idx</span>
+                          <span className="text-dark-on-surface-variant font-body block">{t.supplyView.estDemandIdx}</span>
                           <span className="text-dark-on-surface font-semibold">{a.estimatedDemandIndex}</span>
-                          <span className="text-dark-on-surface-variant ml-1">(Proxy)</span>
+                          <span className="text-dark-on-surface-variant ml-1">{t.supplyView.proxy}</span>
                         </div>
                         <div>
-                          <span className="text-dark-on-surface-variant font-body block">Modal / 7D Delta</span>
+                          <span className="text-dark-on-surface-variant font-body block">{t.supplyView.modalDelta7d}</span>
                           <span className="text-dark-primary font-semibold">
                             ₹{a.latestModalPrice.toLocaleString('en-IN')}
                           </span>
@@ -279,7 +303,7 @@ export function SupplyDemandView({
                             onClick={() => onOpenRecommend(a.cropSlug)}
                             className="font-label text-label-md text-dark-primary hover:underline"
                           >
-                            Compare net-return routes for {a.cropName} →
+                            {t.supplyView.compareRoutesFor(cropDisplay)}
                           </button>
                         </div>
                       )}
@@ -290,12 +314,12 @@ export function SupplyDemandView({
             </div>
 
             <aside className="xl:col-span-4 bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-6 flex flex-col gap-4">
-              <h2 className="font-headline text-headline-sm text-dark-on-surface">Alert Preferences</h2>
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">{t.supplyView.alertPreferences}</h2>
               {[
-                { key: 'priceSpike', label: 'Price Spike (>5% 7D move)' },
-                { key: 'arrivalAnomaly', label: 'Arrival Anomaly (>20% surge/drop)' },
-                { key: 'freshnessWarn', label: 'Data Freshness Warnings' },
-                { key: 'dailyDigest', label: 'Daily Morning Summary' },
+                { key: 'priceSpike', label: t.supplyView.prefPriceSpike },
+                { key: 'arrivalAnomaly', label: t.supplyView.prefArrivalAnomaly },
+                { key: 'freshnessWarn', label: t.supplyView.prefFreshness },
+                { key: 'dailyDigest', label: t.supplyView.prefDigest },
               ].map((item) => {
                 const k = item.key as keyof typeof prefs;
                 return (

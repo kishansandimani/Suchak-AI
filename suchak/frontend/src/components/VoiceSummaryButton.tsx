@@ -1,9 +1,10 @@
 import { speakSuchakVoice, stopSuchakVoice, useVoiceState } from '../lib/voice.ts';
+import { useI18n } from '../lib/i18n.ts';
 
 export function VoiceSummaryButton({
   summaryText,
   voiceId,
-  label = 'Speak Summary',
+  label,
   compact = false,
   disabled = false,
 }: {
@@ -14,6 +15,8 @@ export function VoiceSummaryButton({
   disabled?: boolean;
 }) {
   const voice = useVoiceState();
+  const { t } = useI18n();
+  const resolvedLabel = label ?? t.topbar.speakSummary;
   const isThisLoading = voice.status === 'loading' && voice.activeId === voiceId;
   const isThisSpeaking = voice.status === 'speaking' && voice.activeId === voiceId;
   const isActive = isThisLoading || isThisSpeaking;
@@ -32,8 +35,8 @@ export function VoiceSummaryButton({
       type="button"
       onClick={handleClick}
       disabled={disabled || (!summaryText.trim() && !isActive)}
-      aria-label={isActive ? 'Stop voice output' : label}
-      title={isActive ? 'Stop speaking' : label}
+      aria-label={isActive ? t.topbar.stopAudio : resolvedLabel}
+      title={isActive ? t.topbar.stopAudio : resolvedLabel}
       className={`inline-flex items-center gap-1.5 rounded-DEFAULT border transition-all disabled:opacity-45 disabled:pointer-events-none ${
         compact ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-label-md'
       } font-label font-medium ${
@@ -46,7 +49,7 @@ export function VoiceSummaryButton({
         {isThisLoading ? 'hourglass_top' : isThisSpeaking ? 'stop_circle' : 'volume_up'}
       </span>
       <span>
-        {isThisLoading ? 'Preparing Audio...' : isThisSpeaking ? 'Stop Audio' : label}
+        {isThisLoading ? t.topbar.preparingAudio : isThisSpeaking ? t.topbar.stopAudio : resolvedLabel}
       </span>
     </button>
   );

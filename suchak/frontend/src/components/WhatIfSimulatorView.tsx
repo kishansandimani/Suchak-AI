@@ -6,6 +6,14 @@ import {
   type SimulationResponse,
 } from '../lib/api.ts';
 import { useRegisterPageVoiceSummary } from '../lib/voice.ts';
+import {
+  trCrop,
+  trDistrict,
+  trMarket,
+  trOutlook,
+  trSimulationExplanation,
+  useI18n,
+} from '../lib/i18n.ts';
 import { MultiLineTrendChart } from './Charts.tsx';
 import { VoiceSummaryButton } from './VoiceSummaryButton.tsx';
 
@@ -26,6 +34,8 @@ export function WhatIfSimulatorView({
   const [simResult, setSimResult] = useState<SimulationResponse | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { lang, t } = useI18n();
+  const qtlUnit = lang === 'kn' ? 'ಕ್ವಿಂ' : lang === 'hi' ? 'क्विं' : 'qt';
 
   useEffect(() => {
     api
@@ -78,8 +88,14 @@ export function WhatIfSimulatorView({
 
   const voiceSummary = useMemo(() => {
     if (!simResult) return '';
+    if (lang === 'kn') {
+      return `${simResult.periodDays} ದಿನಗಳಲ್ಲಿ ${trMarket(simResult.marketName, 'kn')} ನಲ್ಲಿ ${trCrop(simResult.cropSlug || simResult.cropName, 'kn')} ಸಿಮ್ಯುಲೇಶನ್. ಆಧಾರ ಬೆಲೆ ₹${simResult.baselinePrice.toLocaleString('en-IN')} ನಿಂದ ₹${simResult.simulatedPrice.toLocaleString('en-IN')} (${simResult.priceChangePct}%) ಗೆ ಬದಲಾಗುತ್ತದೆ. ದೃಷ್ಟಿಕೋನ: ${trOutlook(simResult.imbalanceOutlook, 'kn')}.`;
+    }
+    if (lang === 'hi') {
+      return `${simResult.periodDays} दिनों में ${trMarket(simResult.marketName, 'hi')} में ${trCrop(simResult.cropSlug || simResult.cropName, 'hi')} का सिमुलेशन। आधार भाव ₹${simResult.baselinePrice.toLocaleString('en-IN')} से ₹${simResult.simulatedPrice.toLocaleString('en-IN')} (${simResult.priceChangePct}%) होता है। दृष्टिकोण: ${trOutlook(simResult.imbalanceOutlook, 'hi')}।`;
+    }
     return `Simulated estimate for ${simResult.cropName} at ${simResult.marketName} over ${simResult.periodDays} days, with ${simResult.arrivalDeltaPct} percent arrival change and ${simResult.demandDeltaPct} percent demand shift. Baseline modal price of Rupees ${simResult.baselinePrice.toLocaleString('en-IN')} shifts to an estimated Rupees ${simResult.simulatedPrice.toLocaleString('en-IN')} per quintal, a ${simResult.priceChangePct} percent move. Net return for ${simResult.quantityQtl} quintals moves from Rupees ${simResult.baselineNetReturn.toLocaleString('en-IN')} to ${simResult.simulatedNetReturn.toLocaleString('en-IN')}. Outlook: ${simResult.imbalanceOutlook}.`;
-  }, [simResult]);
+  }, [simResult, lang]);
 
   useRegisterPageVoiceSummary(voiceSummary);
 
@@ -88,15 +104,15 @@ export function WhatIfSimulatorView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-headline text-headline-lg text-dark-on-surface">
-            What-If Agricultural Scenario Simulator
+            {t.simView.title}
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant mt-0.5">
-            Stress-test how mandi arrival shocks and estimated demand shifts affect expected crop prices and net returns.
+            {t.simView.subtitle}
           </p>
         </div>
         <VoiceSummaryButton
           voiceId="whatif-simulator-voice"
-          label="Speak Simulation"
+          label={t.simView.speakSim}
           summaryText={voiceSummary}
         />
       </div>
@@ -107,18 +123,18 @@ export function WhatIfSimulatorView({
           science
         </span>
         <p className="font-body text-body-sm text-on-warning-container leading-relaxed">
-          <span className="font-semibold">Simulated Scenario Estimates: </span>
-          All outputs below are counterfactual elasticity simulations derived from historical crop volatility, not observed APMC trades.
+          <span className="font-semibold">{t.simView.warningTitle}</span>
+          {t.simView.warningBody}
         </p>
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Controls Column */}
         <div className="lg:col-span-4 bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-6 flex flex-col gap-5">
-          <h2 className="font-headline text-headline-sm text-dark-on-surface">Scenario Parameters</h2>
+          <h2 className="font-headline text-headline-sm text-dark-on-surface">{t.simView.paramsTitle}</h2>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-dark-on-surface">Crop</span>
+            <span className="font-label text-label-md text-dark-on-surface">{t.simView.crop}</span>
             <select
               value={selectedCropSlug}
               onChange={(e) => onSelectCrop(e.target.value)}
@@ -126,14 +142,14 @@ export function WhatIfSimulatorView({
             >
               {crops.map((c) => (
                 <option key={c.slug} value={c.slug}>
-                  {c.name}
+                  {trCrop(c.slug, lang)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-dark-on-surface">APMC Market</span>
+            <span className="font-label text-label-md text-dark-on-surface">{t.simView.apmcMarket}</span>
             <select
               value={marketId}
               onChange={(e) => setMarketId(Number(e.target.value))}
@@ -141,7 +157,7 @@ export function WhatIfSimulatorView({
             >
               {markets.map((m) => (
                 <option key={m.market_id} value={m.market_id}>
-                  {m.market_name} ({m.district_name})
+                  {trMarket(m.market_name, lang)} ({trDistrict(m.district_name, lang)})
                 </option>
               ))}
             </select>
@@ -149,7 +165,7 @@ export function WhatIfSimulatorView({
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="font-label text-dark-on-surface-variant">Crop Arrivals Change</span>
+              <span className="font-label text-dark-on-surface-variant">{t.simView.arrivalChange}</span>
               <span className="font-mono tabular-nums font-semibold text-dark-primary">
                 {arrivalDeltaPct >= 0 ? '+' : ''}
                 {arrivalDeltaPct}%
@@ -165,15 +181,15 @@ export function WhatIfSimulatorView({
               className="w-full accent-[#2DD4BF]"
             />
             <div className="flex justify-between text-[11px] text-dark-on-surface-variant">
-              <span>−50% Drop</span>
+              <span>{t.simView.drop50}</span>
               <span>0%</span>
-              <span>+60% Surge</span>
+              <span>{t.simView.surge60}</span>
             </div>
           </div>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="font-label text-dark-on-surface-variant">Estimated Demand Change</span>
+              <span className="font-label text-dark-on-surface-variant">{t.simView.demandChange}</span>
               <span className="font-mono tabular-nums font-semibold text-dark-secondary">
                 {demandDeltaPct >= 0 ? '+' : ''}
                 {demandDeltaPct}%
@@ -189,27 +205,27 @@ export function WhatIfSimulatorView({
               className="w-full accent-[#7BD0FF]"
             />
             <div className="flex justify-between text-[11px] text-dark-on-surface-variant">
-              <span>−40% Soft</span>
+              <span>{t.simView.soft40}</span>
               <span>0%</span>
-              <span>+50% Strong</span>
+              <span>{t.simView.strong50}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-dark-on-surface">Period (Days)</span>
+              <span className="font-label text-label-md text-dark-on-surface">{t.simView.periodDays}</span>
               <select
                 value={periodDays}
                 onChange={(e) => setPeriodDays(Number(e.target.value))}
                 className="rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md font-mono text-dark-on-surface focus:border-dark-primary focus:outline-none"
               >
-                <option value={7}>7 days</option>
-                <option value={14}>14 days</option>
-                <option value={30}>30 days</option>
+                <option value={7}>{t.simView.daysOption(7)}</option>
+                <option value={14}>{t.simView.daysOption(14)}</option>
+                <option value={30}>{t.simView.daysOption(30)}</option>
               </select>
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-dark-on-surface">Lot Size (qtl)</span>
+              <span className="font-label text-label-md text-dark-on-surface">{t.simView.lotSize}</span>
               <input
                 type="number"
                 min={1}
@@ -230,7 +246,7 @@ export function WhatIfSimulatorView({
             className="suchak-btn-sheen w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary font-label text-label-lg disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[18px]">play_arrow</span>
-            {running ? 'Running Simulation...' : 'Run Simulation'}
+            {running ? t.simView.running : t.simView.run}
           </button>
         </div>
 
@@ -247,7 +263,7 @@ export function WhatIfSimulatorView({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <article className="suchak-card-enhanced bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-5">
                   <span className="font-label text-label-md text-dark-on-surface-variant">
-                    Baseline vs Simulated Price
+                    {t.simView.baselineVsSim}
                   </span>
                   <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
                     <span className="text-sm text-dark-on-surface-variant line-through">
@@ -263,13 +279,13 @@ export function WhatIfSimulatorView({
                     }`}
                   >
                     {simResult.priceChangePct >= 0 ? '+' : ''}
-                    {simResult.priceChangePct}% simulated shift
+                    {simResult.priceChangePct}% {t.simView.simShift}
                   </p>
                 </article>
 
                 <article className="suchak-card-enhanced bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-5">
                   <span className="font-label text-label-md text-dark-on-surface-variant">
-                    Expected Net Return ({simResult.quantityQtl} qtl)
+                    {t.simView.expectedNetReturn(simResult.quantityQtl)}
                   </span>
                   <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-dark-primary">
                     ₹{simResult.simulatedNetReturn.toLocaleString('en-IN')}
@@ -279,15 +295,17 @@ export function WhatIfSimulatorView({
                       simResult.netReturnDelta >= 0 ? 'text-success' : 'text-dark-error'
                     }`}
                   >
-                    {simResult.netReturnDelta >= 0 ? '+' : ''}₹{simResult.netReturnDelta.toLocaleString('en-IN')} vs baseline
+                    {simResult.netReturnDelta >= 0 ? '+' : ''}₹{simResult.netReturnDelta.toLocaleString('en-IN')} {t.simView.vsBaseline}
                   </p>
                 </article>
 
                 <article className="suchak-card-enhanced bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-5">
-                  <span className="font-label text-label-md text-dark-on-surface-variant">Simulated Balance</span>
-                  <div className="mt-2 text-base font-semibold text-dark-on-surface">{simResult.imbalanceOutlook}</div>
+                  <span className="font-label text-label-md text-dark-on-surface-variant">{t.simView.simBalance}</span>
+                  <div className="mt-2 text-base font-semibold text-dark-on-surface">
+                    {trOutlook(simResult.imbalanceOutlook, lang)}
+                  </div>
                   <p className="mt-1 text-xs font-mono tabular-nums text-dark-on-surface-variant">
-                    Arrivals: {simResult.baselineArrival} → {simResult.simulatedArrival} qtl
+                    {t.simView.arrivalsLabel} {simResult.baselineArrival} → {simResult.simulatedArrival} {qtlUnit}
                   </p>
                 </article>
               </div>
@@ -295,11 +313,13 @@ export function WhatIfSimulatorView({
               <div className="bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl p-6 flex flex-col gap-4">
                 <div>
                   <h3 className="font-headline text-headline-sm text-dark-on-surface">
-                    Simulated Price Trajectory vs Baseline ({simResult.periodDays}-Day Horizon)
+                    {t.simView.trajTitle(simResult.periodDays)}
                   </h3>
                   <p className="font-body text-body-sm text-dark-on-surface-variant mt-0.5">
-                    Simulated estimate · Supply elasticity {simResult.elasticityUsed.supplyElasticity} · Demand elasticity +
-                    {simResult.elasticityUsed.demandElasticity}
+                    {t.simView.trajSub(
+                      simResult.elasticityUsed.supplyElasticity,
+                      simResult.elasticityUsed.demandElasticity
+                    )}
                   </p>
                 </div>
                 <MultiLineTrendChart
@@ -309,12 +329,12 @@ export function WhatIfSimulatorView({
                     simulated: s.simulatedPrice,
                   }))}
                   series={[
-                    { key: 'baseline', label: 'Baseline Modal', color: '#7BD0FF' },
-                    { key: 'simulated', label: 'Simulated Estimate', color: '#FF8796' },
+                    { key: 'baseline', label: t.simView.baselineModal, color: '#7BD0FF' },
+                    { key: 'simulated', label: t.simView.simulatedEstimate, color: '#FF8796' },
                   ]}
                 />
                 <p className="pt-3 border-t border-dark-outline-variant/40 text-xs text-dark-on-surface-variant leading-relaxed">
-                  {simResult.explanation}
+                  {trSimulationExplanation(simResult, lang)}
                 </p>
               </div>
             </>

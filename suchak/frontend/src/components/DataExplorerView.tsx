@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { api, type CropCatalogItem, type DataRecordsResponse, type MarketItem } from '../lib/api.ts';
 import { useRegisterPageVoiceSummary } from '../lib/voice.ts';
+import { trCategory, trCrop, trDistrict, trMarket, trSource, useI18n } from '../lib/i18n.ts';
 import { VoiceSummaryButton } from './VoiceSummaryButton.tsx';
 
 function parseCsvText(csvText: string) {
@@ -58,6 +59,8 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const { lang, t } = useI18n();
+  const qtlUnit = lang === 'kn' ? 'ಕ್ವಿಂ' : lang === 'hi' ? 'क्विं' : 'qt';
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -148,11 +151,23 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
   const voiceSummary = useMemo(() => {
     if (!summary) return '';
     const firstRow = data?.records[0];
+    if (lang === 'kn') {
+      const rowNote = firstRow
+        ? ` ಇತ್ತೀಚಿನ ದಾಖಲೆ ${trMarket(firstRow.market_name, 'kn')} ನಲ್ಲಿ ${trCrop(firstRow.crop_slug || firstRow.crop_name, 'kn')} ₹${Math.round(firstRow.modal_price).toLocaleString('en-IN')}.`
+        : '';
+      return `ಡೇಟಾ ಎಕ್ಸ್‌ಪ್ಲೋರರ್ ನಲ್ಲಿ ${summary.totalRecords.toLocaleString('en-IN')} ಎಪಿಎಂಸಿ ದಾಖಲೆಗಳಿವೆ. ಪ್ರಸ್ತುತ ${filteredCount.toLocaleString('en-IN')} ದಾಖಲೆಗಳು ಹೊಂದಾಣಿಕೆಯಾಗಿವೆ.${rowNote}`;
+    }
+    if (lang === 'hi') {
+      const rowNote = firstRow
+        ? ` नवीनतम रिकॉर्ड ${trMarket(firstRow.market_name, 'hi')} में ${trCrop(firstRow.crop_slug || firstRow.crop_name, 'hi')} ₹${Math.round(firstRow.modal_price).toLocaleString('en-IN')} है।`
+        : '';
+      return `कर्नाटक डेटा एक्सप्लोरर में ${summary.totalRecords.toLocaleString('en-IN')} एपीएमसी रिकॉर्ड उपलब्ध हैं। वर्तमान में ${filteredCount.toLocaleString('en-IN')} रिकॉर्ड मेल खाते हैं।${rowNote}`;
+    }
     const rowNote = firstRow
       ? ` Latest visible record is ${firstRow.crop_name} at ${firstRow.market_name} on ${firstRow.price_date} with modal price Rupees ${Math.round(firstRow.modal_price).toLocaleString('en-IN')} per quintal.`
       : '';
     return `Karnataka Market Data Explorer holds ${summary.totalRecords.toLocaleString('en-IN')} standardized APMC records across ${summary.activeDistricts} of ${summary.totalDistricts} Karnataka districts, spanning ${summary.minDate ?? 'start'} to ${summary.maxDate ?? 'latest'}. Currently matching ${filteredCount.toLocaleString('en-IN')} records.${rowNote}`;
-  }, [summary, filteredCount, data]);
+  }, [summary, filteredCount, data, lang]);
 
   useRegisterPageVoiceSummary(voiceSummary);
 
@@ -162,17 +177,17 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-headline text-headline-lg text-dark-on-surface">
-            Karnataka Market Data Explorer
+            {t.dataView.title}
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant mt-0.5">
-            Inspect standardized SQLite APMC records (₹/quintal &amp; quintals) or upload new CSV batches.
+            {t.dataView.subtitle}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <VoiceSummaryButton
             voiceId="data-explorer-voice"
             compact
-            label="Speak Dataset"
+            label={t.dataView.speakDataset}
             summaryText={voiceSummary}
           />
           <a
@@ -181,7 +196,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             className="suchak-btn-sheen inline-flex items-center gap-2 px-4 py-2.5 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container-low text-dark-primary hover:bg-dark-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">download</span>
-            <span className="font-label text-label-lg">Download Filtered CSV</span>
+            <span className="font-label text-label-lg">{t.dataView.downloadCsv}</span>
           </a>
         </div>
       </div>
@@ -190,30 +205,30 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <article className="suchak-card-enhanced bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-4 flex flex-col justify-between">
-            <span className="font-body text-body-sm text-dark-on-surface-variant">Available Records</span>
+            <span className="font-body text-body-sm text-dark-on-surface-variant">{t.dataView.availableRecords}</span>
             <p className="font-mono text-mono-lg text-dark-on-surface tabular-nums mt-2">
               {summary ? summary.totalRecords.toLocaleString('en-IN') : '—'}
             </p>
             <span className="font-label text-label-sm text-dark-primary mt-2">
-              Verified SQLite mandi rows
+              {t.dataView.verifiedRows}
             </span>
           </article>
           <article className="suchak-card-enhanced bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-4 flex flex-col justify-between">
-            <span className="font-body text-body-sm text-dark-on-surface-variant">District Coverage</span>
+            <span className="font-body text-body-sm text-dark-on-surface-variant">{t.dataView.districtCoverage}</span>
             <p className="font-mono text-mono-lg text-dark-on-surface tabular-nums mt-2">
               {summary ? `${summary.activeDistricts} / ${summary.totalDistricts}` : '—'}
             </p>
             <span className="font-label text-label-sm text-dark-secondary mt-2">
-              Active Karnataka APMCs
+              {t.dataView.activeApmcs}
             </span>
           </article>
           <article className="suchak-card-enhanced bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-4 flex flex-col justify-between">
-            <span className="font-body text-body-sm text-dark-on-surface-variant">Coverage Period</span>
+            <span className="font-body text-body-sm text-dark-on-surface-variant">{t.dataView.coveragePeriod}</span>
             <p className="font-mono text-mono-md text-dark-on-surface tabular-nums mt-2">
               {summary?.minDate && summary?.maxDate ? `${summary.minDate} – ${summary.maxDate}` : '—'}
             </p>
             <span className="font-label text-label-sm text-dark-on-surface-variant mt-2">
-              Chronological daily series
+              {t.dataView.chronologicalSeries}
             </span>
           </article>
         </div>
@@ -235,10 +250,10 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             {importing ? 'hourglass_top' : 'upload_file'}
           </span>
           <span className="font-label text-label-lg text-dark-on-surface">
-            {importing ? 'Validating & importing CSV...' : 'Drop Karnataka APMC CSV here or browse'}
+            {importing ? t.dataView.validatingCsv : t.dataView.dropCsv}
           </span>
           <span className="font-body text-body-sm text-dark-on-surface-variant">
-            Required columns: crop, market, date, minPrice, maxPrice, modalPrice, arrivalsQtl
+            {t.dataView.requiredCols}
           </span>
           <input
             type="file"
@@ -267,7 +282,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             onClick={() => setImportStatus(null)}
             className="text-xs underline opacity-80 hover:opacity-100"
           >
-            Dismiss
+            {t.dataView.dismiss}
           </button>
         </div>
       )}
@@ -276,7 +291,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
       <section className="suchak-card-enhanced bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-4 flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[210px]">
           <label className="block font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant mb-1.5">
-            Search Crop / APMC / District / Date
+            {t.dataView.searchLabel}
           </label>
           <div className="relative flex items-center">
             <span className="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 pointer-events-none">
@@ -286,7 +301,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="e.g. Byadgi, Tomato, 2026-12..."
+              placeholder={t.dataView.searchPlaceholder}
               className="w-full rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container pl-9 pr-3 py-2 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:border-dark-primary"
             />
           </div>
@@ -294,7 +309,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
 
         <div className="min-w-[180px]">
           <label className="block font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant mb-1.5">
-            Commodity
+            {t.dataView.commodity}
           </label>
           <select
             value={selectedCrop}
@@ -304,10 +319,10 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             }}
             className="w-full rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md text-dark-on-surface focus:outline-none focus:border-dark-primary"
           >
-            <option value="all">All Commodities</option>
+            <option value="all">{t.dataView.allCommodities}</option>
             {crops.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.name} ({c.record_count})
+                {trCrop(c.slug, lang)} ({c.record_count})
               </option>
             ))}
           </select>
@@ -315,7 +330,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
 
         <div className="min-w-[200px]">
           <label className="block font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant mb-1.5">
-            APMC Market
+            {t.dataView.apmcMarket}
           </label>
           <select
             value={selectedMarketId ?? ''}
@@ -326,10 +341,10 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             }}
             className="w-full rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md text-dark-on-surface focus:outline-none focus:border-dark-primary"
           >
-            <option value="">All Karnataka APMCs</option>
+            <option value="">{t.dataView.allApmcs}</option>
             {markets.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({m.district_name})
+                {trMarket(m.name, lang)} ({trDistrict(m.district_name, lang)})
               </option>
             ))}
           </select>
@@ -345,7 +360,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
           }}
           className="px-3.5 py-2 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container text-body-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors"
         >
-          Reset Filters
+          {t.dataView.resetFilters}
         </button>
       </section>
 
@@ -355,7 +370,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
           <div className="p-6 text-body-md text-dark-error">{error}</div>
         ) : loading ? (
           <div className="p-8 text-center text-body-md text-dark-on-surface-variant">
-            Loading APMC records from SQLite...
+            {t.dataView.loadingRecords}
           </div>
         ) : !data || data.records.length === 0 ? (
           <div className="p-10 text-center flex flex-col items-center gap-2">
@@ -363,10 +378,10 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
               database_off
             </span>
             <p className="font-headline text-headline-sm text-dark-on-surface">
-              No matching mandi records found
+              {t.dataView.noMatchTitle}
             </p>
             <p className="font-body text-body-sm text-dark-on-surface-variant max-w-md">
-              Try clearing your filter criteria or upload a verified APMC CSV batch for commodities such as Arecanut.
+              {t.dataView.noMatchBody}
             </p>
           </div>
         ) : (
@@ -375,41 +390,41 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
               <table className="w-full text-left border-collapse">
                 <thead className="bg-dark-surface-container border-b border-dark-outline-variant/60 text-dark-on-surface">
                   <tr>
-                    <th className="px-4 py-3 font-label text-label-md">Date</th>
-                    <th className="px-4 py-3 font-label text-label-md">District</th>
-                    <th className="px-4 py-3 font-label text-label-md">Market</th>
-                    <th className="px-4 py-3 font-label text-label-md">Commodity</th>
-                    <th className="px-4 py-3 font-label text-label-md">Category</th>
-                    <th className="px-4 py-3 font-label text-label-md">Min / Max (₹/qt)</th>
-                    <th className="px-4 py-3 font-label text-label-md">Modal Price</th>
-                    <th className="px-4 py-3 font-label text-label-md">Arrivals</th>
-                    <th className="px-4 py-3 font-label text-label-md">Source</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colDate}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colDistrict}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colMarket}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colCommodity}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colCategory}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colMinMax}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colModal}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colArrivals}</th>
+                    <th className="px-4 py-3 font-label text-label-md">{t.dataView.colSource}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-dark-outline-variant/40 text-dark-on-surface">
                   {data.records.map((row) => (
                     <tr key={row.id} className="hover:bg-dark-surface-container-high/50 transition-colors">
                       <td className="px-4 py-3 font-mono text-mono-sm whitespace-nowrap">{row.price_date}</td>
-                      <td className="px-4 py-3 text-body-md whitespace-nowrap">{row.district_name}</td>
+                      <td className="px-4 py-3 text-body-md whitespace-nowrap">{trDistrict(row.district_name, lang)}</td>
                       <td className="px-4 py-3 text-body-md font-semibold whitespace-nowrap">
-                        {row.market_name}
+                        {trMarket(row.market_name, lang)}
                         <span className="ml-1.5 font-mono text-[11px] font-normal text-dark-on-surface-variant">
                           {row.apmc_code}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-body-md whitespace-nowrap">{row.crop_name}</td>
+                      <td className="px-4 py-3 text-body-md whitespace-nowrap">{trCrop(row.crop_slug || row.crop_name, lang)}</td>
                       <td className="px-4 py-3 text-body-sm text-dark-on-surface-variant whitespace-nowrap">
-                        {row.category}
+                        {trCategory(row.category, lang)}
                       </td>
                       <td className="px-4 py-3 font-mono text-mono-sm tabular-nums whitespace-nowrap">
                         ₹{Math.round(row.min_price).toLocaleString('en-IN')} – ₹
                         {Math.round(row.max_price).toLocaleString('en-IN')}
                       </td>
                       <td className="px-4 py-3 font-mono text-mono-md font-semibold text-dark-primary tabular-nums whitespace-nowrap">
-                        ₹{Math.round(row.modal_price).toLocaleString('en-IN')}/qt
+                        ₹{Math.round(row.modal_price).toLocaleString('en-IN')}/{qtlUnit}
                       </td>
                       <td className="px-4 py-3 font-mono text-mono-sm tabular-nums whitespace-nowrap">
-                        {Math.round(row.arrivals_qtl).toLocaleString('en-IN')} qt
+                        {Math.round(row.arrivals_qtl).toLocaleString('en-IN')} {qtlUnit}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
@@ -419,7 +434,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
                               : 'bg-dark-surface-container text-dark-secondary border border-dark-secondary/30'
                           }`}
                         >
-                          {row.source_label}
+                          {trSource(row.source_label, lang)}
                         </span>
                       </td>
                     </tr>
@@ -431,7 +446,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
             {/* Pagination Footer */}
             <div className="px-4 py-3 bg-dark-surface-container border-t border-dark-outline-variant/60 flex flex-wrap items-center justify-between gap-3">
               <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-                Showing {pageStart}–{pageEnd} of {filteredCount.toLocaleString('en-IN')} records
+                {t.dataView.showing(pageStart, pageEnd, filteredCount.toLocaleString('en-IN'))}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -440,7 +455,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
                   onClick={() => setOffset((o) => Math.max(0, o - limit))}
                   className="px-3 py-1.5 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container-low text-label-md text-dark-on-surface hover:bg-dark-surface-container-high disabled:opacity-40 disabled:pointer-events-none"
                 >
-                  Previous
+                  {t.dataView.previous}
                 </button>
                 <button
                   type="button"
@@ -448,7 +463,7 @@ export function DataExplorerView({ onImported }: { onImported: () => void }) {
                   onClick={() => setOffset((o) => o + limit)}
                   className="px-3 py-1.5 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container-low text-label-md text-dark-on-surface hover:bg-dark-surface-container-high disabled:opacity-40 disabled:pointer-events-none"
                 >
-                  Next
+                  {t.dataView.next}
                 </button>
               </div>
             </div>

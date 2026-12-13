@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type CropCatalogItem, type CropDetailResponse, type DistrictItem } from '../lib/api.ts';
 import { useRegisterPageVoiceSummary } from '../lib/voice.ts';
+import {
+  trCategory,
+  trCrop,
+  trCropDesc,
+  trDistrict,
+  trMarket,
+  trRegion,
+  trSource,
+  useI18n,
+} from '../lib/i18n.ts';
 import { CropVisual } from './CropVisual.tsx';
 import { MultiLineTrendChart } from './Charts.tsx';
 import { VoiceSummaryButton } from './VoiceSummaryButton.tsx';
@@ -48,6 +58,8 @@ export function CropSelectionView({
   const [detail, setDetail] = useState<CropDetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { lang, t } = useI18n();
+  const qtlUnit = lang === 'kn' ? 'ಕ್ವಿಂ' : lang === 'hi' ? 'क्विं' : 'qt';
 
   useEffect(() => {
     if (externalSearch) setSearchQuery(externalSearch);
@@ -89,10 +101,12 @@ export function CropSelectionView({
         !q ||
         c.name.toLowerCase().includes(q) ||
         c.kannada_name.includes(q) ||
-        c.category.toLowerCase().includes(q);
+        c.category.toLowerCase().includes(q) ||
+        trCrop(c.slug, lang).toLowerCase().includes(q) ||
+        trCategory(c.category, lang).toLowerCase().includes(q);
       return matchesCat && matchesText;
     });
-  }, [crops, searchQuery, categoryFilter]);
+  }, [crops, searchQuery, categoryFilter, lang]);
 
   const activeMarketSummary = useMemo(() => {
     if (!detail || !detail.hasRecords) return null;
@@ -104,11 +118,24 @@ export function CropSelectionView({
 
   const voiceSummary = useMemo(() => {
     if (!detail) return '';
+    const cropLabel = trCrop(detail.crop.slug, lang);
     if (!detail.hasRecords || !activeMarketSummary) {
+      if (lang === 'kn') {
+        return `${cropLabel} ಗೆ ಪ್ರಸ್ತುತ SUCHAK ನಲ್ಲಿ ಯಾವುದೇ ಎಪಿಎಂಸಿ ವ್ಯಾಪಾರ ದಾಖಲೆಗಳಿಲ್ಲ. ವಿಶ್ಲೇಷಿಸಲು ಪರಿಶೀಲಿಸಿದ CSV ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.`;
+      }
+      if (lang === 'hi') {
+        return `${cropLabel} के लिए SUCHAK में अभी कोई एपीएमसी रिकॉर्ड नहीं है। विश्लेषण के लिए सत्यापित CSV अपलोड करें।`;
+      }
       return `${detail.crop.name} currently has zero recorded APMC trades in SUCHAK. Upload a verified CSV batch to analyze ${detail.crop.name} markets.`;
     }
+    if (lang === 'kn') {
+      return `${cropLabel} ಬೆಳೆ ಆಯ್ಕೆ. ${trDistrict(activeMarketSummary.district_name, 'kn')} ಜಿಲ್ಲೆಯ ${trMarket(activeMarketSummary.market_name, 'kn')} ನಲ್ಲಿ ${activeMarketSummary.price_date} ರಂದು ಮಾದರಿ ಬೆಲೆ ಪ್ರತಿ ಕ್ವಿಂಟಲ್‌ಗೆ ₹${activeMarketSummary.modal_price.toLocaleString('en-IN')} ಆಗಿದೆ. ಆವಕ ${activeMarketSummary.arrivals_qtl.toLocaleString('en-IN')} ಕ್ವಿಂಟಲ್.`;
+    }
+    if (lang === 'hi') {
+      return `${cropLabel} फसल चयन। ${trDistrict(activeMarketSummary.district_name, 'hi')} जिले की ${trMarket(activeMarketSummary.market_name, 'hi')} में ${activeMarketSummary.price_date} को मॉडल भाव ₹${activeMarketSummary.modal_price.toLocaleString('en-IN')} प्रति क्विंटल है, आवक ${activeMarketSummary.arrivals_qtl.toLocaleString('en-IN')} क्विंटल रही।`;
+    }
     return `Crop selection for ${detail.crop.name}. Currently showing ${activeMarketSummary.market_name} in ${activeMarketSummary.district_name} district on ${activeMarketSummary.price_date}. Modal price is Rupees ${activeMarketSummary.modal_price.toLocaleString('en-IN')} per quintal, ranging from Rupees ${activeMarketSummary.min_price.toLocaleString('en-IN')} to ${activeMarketSummary.max_price.toLocaleString('en-IN')}, with arrivals of ${activeMarketSummary.arrivals_qtl.toLocaleString('en-IN')} quintals across ${detail.marketComparison.length} active markets.`;
-  }, [detail, activeMarketSummary]);
+  }, [detail, activeMarketSummary, lang]);
 
   useRegisterPageVoiceSummary(voiceSummary);
 
@@ -119,17 +146,17 @@ export function CropSelectionView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-headline text-headline-lg text-dark-on-surface">
-              Crop & Regional Market Selection
+              {t.cropsView.title}
             </h1>
             <p className="font-body text-body-md text-dark-on-surface-variant">
-              Select a crop category, Karnataka district, and APMC yard to inspect live records and compare regional markets.
+              {t.cropsView.subtitle}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Crop categories">
             <VoiceSummaryButton
               voiceId="crop-selection-voice"
               compact
-              label="Speak Crop Info"
+              label={t.cropsView.speakCropInfo}
               summaryText={voiceSummary}
             />
             {categories.map((cat) => (
@@ -143,7 +170,7 @@ export function CropSelectionView({
                     : 'bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant/60 hover:text-dark-on-surface'
                 }`}
               >
-                {cat === 'All' ? 'All Crops' : cat}
+                {cat === 'All' ? t.cropsView.allCrops : trCategory(cat, lang)}
               </button>
             ))}
           </div>
@@ -151,7 +178,7 @@ export function CropSelectionView({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-dark-on-surface">Search Crop</span>
+            <span className="font-label text-label-md text-dark-on-surface">{t.cropsView.searchCrop}</span>
             <div className="relative">
               <span className="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
                 search
@@ -160,14 +187,14 @@ export function CropSelectionView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tomato, Onion, ರಾಗಿ..."
+                placeholder={t.cropsView.searchPlaceholder}
                 className="w-full rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container pl-9 pr-3 py-2 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:outline-none"
               />
             </div>
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-dark-on-surface">Karnataka District</span>
+            <span className="font-label text-label-md text-dark-on-surface">{t.cropsView.karnatakaDistrict}</span>
             <select
               value={selectedDistrictId ?? ''}
               onChange={(e) => {
@@ -177,26 +204,26 @@ export function CropSelectionView({
               }}
               className="rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md text-dark-on-surface focus:border-dark-primary focus:outline-none"
             >
-              <option value="">All {districts.length} Districts</option>
+              <option value="">{t.cropsView.allDistricts(districts.length)}</option>
               {districts.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({d.region})
+                  {trDistrict(d.name, lang)} ({trRegion(d.region, lang)})
                 </option>
               ))}
             </select>
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-dark-on-surface">APMC Market</span>
+            <span className="font-label text-label-md text-dark-on-surface">{t.cropsView.apmcMarket}</span>
             <select
               value={selectedMarketId ?? ''}
               onChange={(e) => setSelectedMarketId(e.target.value ? Number(e.target.value) : undefined)}
               className="rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md text-dark-on-surface focus:border-dark-primary focus:outline-none"
             >
-              <option value="">Auto-select Top APMC</option>
+              <option value="">{t.cropsView.autoSelectTop}</option>
               {detail?.marketComparison.map((m) => (
                 <option key={m.market_id} value={m.market_id}>
-                  {m.market_name} ({m.district_name})
+                  {trMarket(m.market_name, lang)} ({trDistrict(m.district_name, lang)})
                 </option>
               ))}
             </select>
@@ -213,7 +240,7 @@ export function CropSelectionView({
             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface hover:bg-dark-surface-container-high"
           >
             <span className="material-symbols-outlined text-[18px]">restart_alt</span>
-            <span className="font-label text-label-lg">Reset Selection</span>
+            <span className="font-label text-label-lg">{t.cropsView.resetSelection}</span>
           </button>
         </div>
       </section>
@@ -222,9 +249,9 @@ export function CropSelectionView({
       {filteredCrops.length === 0 ? (
         <div className="rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/60 p-8 text-center flex flex-col items-center gap-3">
           <span className="material-symbols-outlined text-[36px] text-dark-on-surface-variant">search_off</span>
-          <p className="font-title text-title-md text-dark-on-surface">No matching crops found</p>
+          <p className="font-title text-title-md text-dark-on-surface">{t.cropsView.noMatchTitle}</p>
           <p className="font-body text-body-sm text-dark-on-surface-variant">
-            Try clearing your search or switching back to All Crops.
+            {t.cropsView.noMatchSub}
           </p>
           <button
             type="button"
@@ -234,7 +261,7 @@ export function CropSelectionView({
             }}
             className="px-4 py-2 rounded-DEFAULT bg-dark-primary-container text-dark-on-primary font-label text-label-md"
           >
-            Reset Filters
+            {t.cropsView.resetFilters}
           </button>
         </div>
       ) : (
@@ -242,6 +269,7 @@ export function CropSelectionView({
           {filteredCrops.map((crop) => {
             const active = crop.slug === selectedCropSlug;
             const hasData = crop.record_count > 0;
+            const displayCrop = trCrop(crop.slug, lang);
             return (
               <button
                 key={crop.slug}
@@ -254,22 +282,22 @@ export function CropSelectionView({
                   active ? 'border-2 border-dark-primary' : 'border border-dark-outline-variant/60'
                 }`}
               >
-                <CropVisual slug={crop.slug} name={crop.name} imageUrl={crop.image_url} sizeClass="w-14 h-14" />
+                <CropVisual slug={crop.slug} name={displayCrop} imageUrl={crop.image_url} sizeClass="w-14 h-14" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-title text-title-md text-dark-on-surface truncate">{crop.name}</p>
+                    <p className="font-title text-title-md text-dark-on-surface truncate">{displayCrop}</p>
                   </div>
                   <p className="font-body text-body-sm text-dark-on-surface-variant truncate">
-                    {crop.kannada_name} · {crop.category}
+                    {lang === 'en' ? crop.kannada_name : crop.name} · {trCategory(crop.category, lang)}
                   </p>
                   <div className="mt-1.5 font-mono text-mono-sm tabular-nums">
                     {hasData ? (
                       <span className="text-dark-primary">
-                        ₹{(crop.latest_avg_modal ?? 0).toLocaleString('en-IN')}/qt · {crop.active_markets} APMCs
+                        ₹{(crop.latest_avg_modal ?? 0).toLocaleString('en-IN')}/{qtlUnit} · {crop.active_markets} {t.dash.apmcsBadge}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container text-[10px]">
-                        0 records
+                        {t.cropsView.zeroRecords}
                       </span>
                     )}
                   </div>
@@ -293,10 +321,10 @@ export function CropSelectionView({
           <div className="bg-dark-surface-container-low border border-amber-400/35 rounded-xl p-8 text-center flex flex-col items-center gap-3">
             <span className="material-symbols-outlined text-[36px] text-amber-300">database</span>
             <h2 className="font-headline text-headline-sm text-dark-on-surface">
-              No Verified Market Records Available for {detail.crop.name}
+              {t.cropsView.noVerifiedTitle(trCrop(detail.crop.slug, lang))}
             </h2>
             <p className="font-body text-body-md text-dark-on-surface-variant max-w-lg">
-              SUCHAK never fabricates prices or displays simulated trades as real APMC records. Upload an Agmarknet CSV to populate {detail.crop.name}.
+              {t.cropsView.noVerifiedBody(trCrop(detail.crop.slug, lang))}
             </p>
             <button
               type="button"
@@ -304,7 +332,7 @@ export function CropSelectionView({
               className="suchak-btn-sheen inline-flex items-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary font-label text-label-lg"
             >
               <span className="material-symbols-outlined text-[18px]">upload_file</span>
-              Import Agmarknet CSV
+              {t.cropsView.importCsv}
             </button>
           </div>
         ) : (
@@ -314,10 +342,10 @@ export function CropSelectionView({
               <article className="xl:col-span-6 bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <span className="font-label text-label-md text-dark-on-surface-variant">
-                    Karnataka Regional APMCs · Click any marker
+                    {t.cropsView.mapInstruction}
                   </span>
                   <span className="font-label text-label-sm px-2.5 py-0.5 rounded-full bg-dark-surface-container text-dark-primary">
-                    {detail.marketComparison.length} Active Yards
+                    {t.cropsView.activeYards(detail.marketComparison.length)}
                   </span>
                 </div>
                 <div className="rounded-lg bg-dark-surface-container border border-dark-outline-variant/60 p-4 flex items-center justify-center min-h-[340px]">
@@ -369,7 +397,7 @@ export function CropSelectionView({
                             fontWeight="600"
                             fill={isSelected ? '#57F1DB' : '#DAE3F1'}
                           >
-                            {m.market_name.replace(' APMC', '').replace(' (Bandipalya)', '').replace(' (Yeshwanthpur)', '').replace(' (Amargol)', '')}
+                            {trMarket(m.market_name, lang, true)}
                           </text>
                         </g>
                       );
@@ -386,19 +414,19 @@ export function CropSelectionView({
                       <div className="flex items-start gap-3.5">
                         <CropVisual
                           slug={detail.crop.slug}
-                          name={detail.crop.name}
+                          name={trCrop(detail.crop.slug, lang)}
                           imageUrl={detail.crop.image_url}
                           sizeClass="w-16 h-16"
                         />
                         <div>
                           <span className="font-label text-label-sm px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container">
-                            Selected Crop & Market Summary
+                            {t.cropsView.summaryBadge}
                           </span>
                           <h2 className="font-headline text-headline-md text-dark-on-surface mt-2">
-                            {activeMarketSummary.market_name}
+                            {trMarket(activeMarketSummary.market_name, lang)}
                           </h2>
                           <p className="font-body text-body-sm text-dark-on-surface-variant">
-                            {activeMarketSummary.district_name} District · APMC {activeMarketSummary.apmc_code}
+                            {trDistrict(activeMarketSummary.district_name, lang)} {t.cropsView.districtSuffix} · APMC {activeMarketSummary.apmc_code}
                           </p>
                         </div>
                       </div>
@@ -408,33 +436,33 @@ export function CropSelectionView({
                     </div>
 
                     <p className="font-body text-body-sm text-dark-on-surface-variant leading-relaxed">
-                      {detail.crop.description}
+                      {trCropDesc(detail.crop.slug, detail.crop.description, lang)}
                     </p>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="p-3.5 rounded-md bg-dark-surface-container">
-                        <span className="font-body text-body-sm text-dark-on-surface-variant">Selected Crop</span>
+                        <span className="font-body text-body-sm text-dark-on-surface-variant">{t.cropsView.selectedCropLabel}</span>
                         <p className="font-label text-label-lg text-dark-on-surface mt-0.5">
-                          {detail.crop.name} ({detail.crop.kannada_name})
+                          {trCrop(detail.crop.slug, lang)} ({lang === 'en' ? detail.crop.kannada_name : detail.crop.name})
                         </p>
                       </div>
                       <div className="p-3.5 rounded-md bg-dark-surface-container">
-                        <span className="font-body text-body-sm text-dark-on-surface-variant">Latest Modal Price</span>
+                        <span className="font-body text-body-sm text-dark-on-surface-variant">{t.cropsView.latestModalPrice}</span>
                         <p className="font-mono text-mono-lg text-dark-primary mt-0.5 tabular-nums">
-                          ₹{activeMarketSummary.modal_price.toLocaleString('en-IN')}/qt
+                          ₹{activeMarketSummary.modal_price.toLocaleString('en-IN')}/{qtlUnit}
                         </p>
                       </div>
                       <div className="p-3.5 rounded-md bg-dark-surface-container">
-                        <span className="font-body text-body-sm text-dark-on-surface-variant">Min – Max Range</span>
+                        <span className="font-body text-body-sm text-dark-on-surface-variant">{t.cropsView.minMaxRange}</span>
                         <p className="font-mono text-mono-md text-dark-on-surface mt-0.5 tabular-nums">
                           ₹{activeMarketSummary.min_price.toLocaleString('en-IN')} – ₹
                           {activeMarketSummary.max_price.toLocaleString('en-IN')}
                         </p>
                       </div>
                       <div className="p-3.5 rounded-md bg-dark-surface-container">
-                        <span className="font-body text-body-sm text-dark-on-surface-variant">Latest Arrivals</span>
+                        <span className="font-body text-body-sm text-dark-on-surface-variant">{t.cropsView.latestArrivals}</span>
                         <p className="font-mono text-mono-md text-dark-on-surface mt-0.5 tabular-nums">
-                          {activeMarketSummary.arrivals_qtl.toLocaleString('en-IN')} qt
+                          {activeMarketSummary.arrivals_qtl.toLocaleString('en-IN')} {qtlUnit}
                         </p>
                       </div>
                     </div>
@@ -446,14 +474,14 @@ export function CropSelectionView({
                       onClick={() => onJumpToForecast(detail.crop.slug, activeMarketSummary.market_id)}
                       className="suchak-btn-sheen flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary shadow-sm"
                     >
-                      <span className="font-label text-label-lg">View Price Forecast</span>
+                      <span className="font-label text-label-lg">{t.cropsView.viewPriceForecast}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onJumpToRecommend(detail.crop.slug)}
                       className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container text-dark-primary hover:bg-dark-surface-container-high"
                     >
-                      <span className="font-label text-label-lg">Compare Net Return</span>
+                      <span className="font-label text-label-lg">{t.cropsView.compareNetReturn}</span>
                     </button>
                   </div>
                 </aside>
@@ -464,10 +492,10 @@ export function CropSelectionView({
             <section className="bg-dark-surface-container-low rounded-xl border border-dark-outline-variant/60 p-6 flex flex-col gap-4">
               <div>
                 <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                  Historical Min, Modal & Max Price Series — {activeMarketSummary?.market_name}
+                  {t.cropsView.histTitle(trMarket(activeMarketSummary?.market_name ?? '', lang))}
                 </h2>
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  {detail.history.length} daily APMC observations · {activeMarketSummary?.source_label}
+                  {t.cropsView.dailyObs(detail.history.length, trSource(activeMarketSummary?.source_label ?? '', lang))}
                 </p>
               </div>
               <MultiLineTrendChart
@@ -478,9 +506,9 @@ export function CropSelectionView({
                   min_price: h.min_price,
                 }))}
                 series={[
-                  { key: 'max_price', label: 'Max Price', color: '#7BD0FF' },
-                  { key: 'modal_price', label: 'Modal Price', color: '#57F1DB' },
-                  { key: 'min_price', label: 'Min Price', color: '#94A3B8' },
+                  { key: 'max_price', label: t.cropsView.maxPrice, color: '#7BD0FF' },
+                  { key: 'modal_price', label: t.cropsView.modalPrice, color: '#57F1DB' },
+                  { key: 'min_price', label: t.cropsView.minPrice, color: '#94A3B8' },
                 ]}
               />
             </section>
@@ -490,26 +518,26 @@ export function CropSelectionView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                    Compare Multiple Regional Markets
+                    {t.cropsView.compareMultiTitle}
                   </h2>
                   <p className="font-body text-body-sm text-dark-on-surface-variant">
-                    Side-by-side comparison for {detail.crop.name} across Karnataka APMCs
+                    {t.cropsView.compareMultiSub(trCrop(detail.crop.slug, lang))}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-dark-secondary-container/25 text-dark-secondary font-label text-label-sm">
-                  {detail.marketComparison.length} Markets Compared
+                  {t.cropsView.marketsCompared(detail.marketComparison.length)}
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-dark-surface-container border-b border-dark-outline-variant/60">
                     <tr>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">APMC Market</th>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">District</th>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">Modal Price</th>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">Min – Max Range</th>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">Latest Arrivals</th>
-                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">Date</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colMarket}</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colDistrict}</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colModal}</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colMinMax}</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colArrivals}</th>
+                      <th className="px-4 py-3 text-dark-on-surface-variant font-label text-label-md">{t.cropsView.colDate}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-dark-outline-variant/40">
@@ -524,19 +552,19 @@ export function CropSelectionView({
                           }`}
                         >
                           <td className={`px-4 py-3 font-label text-label-md ${isSelected ? 'text-dark-primary font-semibold' : 'text-dark-on-surface'}`}>
-                            {m.market_name}
+                            {trMarket(m.market_name, lang)}
                           </td>
                           <td className="px-4 py-3 font-body text-body-sm text-dark-on-surface-variant">
-                            {m.district_name}
+                            {trDistrict(m.district_name, lang)}
                           </td>
                           <td className="px-4 py-3 font-mono text-mono-md tabular-nums text-dark-on-surface">
-                            ₹{m.modal_price.toLocaleString('en-IN')}/qt
+                            ₹{m.modal_price.toLocaleString('en-IN')}/{qtlUnit}
                           </td>
                           <td className="px-4 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
                             ₹{m.min_price.toLocaleString('en-IN')} – ₹{m.max_price.toLocaleString('en-IN')}
                           </td>
                           <td className="px-4 py-3 font-mono text-mono-sm tabular-nums text-dark-on-surface">
-                            {m.arrivals_qtl.toLocaleString('en-IN')} qt
+                            {m.arrivals_qtl.toLocaleString('en-IN')} {qtlUnit}
                           </td>
                           <td className="px-4 py-3 font-mono text-mono-sm text-dark-on-surface-variant">
                             {m.price_date}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../lib/i18n.ts';
 
 interface MultiSeriesPoint {
   date: string;
@@ -15,11 +16,12 @@ export function MultiLineTrendChart({
   unit?: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { t } = useI18n();
 
   if (!data || data.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-sm text-dark-on-surface-variant">
-        No trend data available.
+        {t.charts.noTrendData}
       </div>
     );
   }
@@ -181,7 +183,7 @@ export function MultiLineTrendChart({
           );
         })}
       </svg>
-      <div className="text-[11px] text-dark-on-surface-variant mt-1 text-right font-mono">Units: {unit}</div>
+      <div className="text-[11px] text-dark-on-surface-variant mt-1 text-right font-mono">{t.charts.units} {unit}</div>
     </div>
   );
 }
@@ -197,11 +199,12 @@ export interface ForecastChartPoint {
 
 export function ForecastChart({ points }: { points: ForecastChartPoint[] }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { t } = useI18n();
 
   if (!points || points.length === 0) {
     return (
       <div className="h-72 flex items-center justify-center text-sm text-dark-on-surface-variant">
-        No historical or forecast observations available for plotting.
+        {t.charts.noForecastObs}
       </div>
     );
   }
@@ -294,15 +297,15 @@ export function ForecastChart({ points }: { points: ForecastChartPoint[] }) {
         <div className="flex flex-wrap items-center gap-4 text-xs text-dark-on-surface-variant">
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-0.5 bg-dark-primary-container" />
-            <span className="text-dark-on-surface">Actual Observed</span>
+            <span className="text-dark-on-surface">{t.charts.actualObserved}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-0.5 bg-dark-secondary" />
-            <span className="text-dark-on-surface">Backtest Fit</span>
+            <span className="text-dark-on-surface">{t.charts.backtestFit}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-0.5 border-t-2 border-dashed border-dark-error" />
-            <span className="text-dark-on-surface">Predicted & Uncertainty Band</span>
+            <span className="text-dark-on-surface">{t.charts.predictedBand}</span>
           </div>
         </div>
 
@@ -310,19 +313,23 @@ export function ForecastChart({ points }: { points: ForecastChartPoint[] }) {
           <div className="text-xs font-mono tabular-nums flex flex-wrap items-center gap-3 text-dark-on-surface-variant">
             <span className="font-semibold text-dark-on-surface">{activePoint.date}</span>
             <span className="px-2 py-0.5 rounded-full bg-dark-surface-container text-[10px] uppercase text-dark-secondary">
-              {activePoint.split}
+              {activePoint.split === 'forecast'
+                ? t.charts.splitForecast
+                : activePoint.split === 'test'
+                ? t.charts.splitTest
+                : t.charts.splitTrain}
             </span>
             {activePoint.actualPrice !== null && (
-              <span className="text-dark-primary">Actual: ₹{activePoint.actualPrice.toLocaleString('en-IN')}</span>
+              <span className="text-dark-primary">{t.charts.actual}: ₹{activePoint.actualPrice.toLocaleString('en-IN')}</span>
             )}
             {activePoint.predictedPrice !== null && (
               <span className="text-dark-error">
-                Predicted: ₹{activePoint.predictedPrice.toLocaleString('en-IN')}
+                {t.charts.predicted}: ₹{activePoint.predictedPrice.toLocaleString('en-IN')}
               </span>
             )}
             {activePoint.expectedMin !== null && activePoint.expectedMax !== null && (
               <span className="text-dark-on-surface-variant">
-                Band: ₹{activePoint.expectedMin.toLocaleString('en-IN')}–₹{activePoint.expectedMax.toLocaleString('en-IN')}
+                {t.charts.band}: ₹{activePoint.expectedMin.toLocaleString('en-IN')}–₹{activePoint.expectedMax.toLocaleString('en-IN')}
               </span>
             )}
           </div>
@@ -369,7 +376,7 @@ export function ForecastChart({ points }: { points: ForecastChartPoint[] }) {
               strokeDasharray="4 4"
             />
             <text x={xFor(firstTestIdx) + 5} y={padT + 12} fill="#94A3B8" className="text-[10px]">
-              Holdout Test
+              {t.charts.holdoutTest}
             </text>
           </g>
         )}
@@ -396,7 +403,7 @@ export function ForecastChart({ points }: { points: ForecastChartPoint[] }) {
             />
             <rect x={xFor(lastHistIdx) - 28} y={4} width="56" height="19" rx="9.5" fill="#2DD4BF" />
             <text x={xFor(lastHistIdx)} y={17} textAnchor="middle" fill="#060F18" fontSize="10" fontWeight="700">
-              TODAY
+              {t.charts.today}
             </text>
           </g>
         )}
@@ -486,10 +493,10 @@ export function HorizontalComparisonChart({
 
   return (
     <div className="space-y-3.5">
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const pct = Math.max(5, Math.round((Math.max(0, item.value) / maxVal) * 100));
         return (
-          <div key={item.label} className="space-y-1.5">
+          <div key={`${item.label}-${idx}`} className="space-y-1.5">
             <div className="flex items-baseline justify-between text-xs">
               <div className="truncate pr-3">
                 <span className={`font-semibold ${item.highlight ? 'text-dark-primary' : 'text-dark-on-surface'}`}>

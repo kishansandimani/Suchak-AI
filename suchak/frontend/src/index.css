@@ -450,3 +450,68 @@
 .suchak-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(87, 241, 219, 0.5);
 }
+
+/* Public Trust Score Animations */
+@keyframes suchakTrustOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes suchakTrustOrbitReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes suchakTrustRipple {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+@keyframes suchakTrustShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+
+.suchak-trust-orbit {
+  transform-origin: center;
+  animation: suchakTrustOrbit 22s linear infinite;
+}
+
+.suchak-trust-orbit-reverse {
+  transform-origin: center;
+  animation: suchakTrustOrbitReverse 30s linear infinite;
+}
+
+.suchak-trust-ripple {
+  transform-origin: center;
+  animation: suchakTrustRipple 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.suchak-trust-bar-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.suchak-trust-bar-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  animation: suchakTrustShimmer 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suchak-trust-orbit,
+  .suchak-trust-orbit-reverse,
+  .suchak-trust-ripple,
+  .suchak-trust-bar-sheen::after {
+    animation: none !important;
+  }
+}

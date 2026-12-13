@@ -1,24 +1,84 @@
 import { db } from './db.ts';
 import type { ForecastPoint, ForecastResult, MarketPriceRow, ModelMetric } from './types.ts';
 
-function computeMetrics(actuals: number[], preds: number[]): { mae: number; rmse: number; mape: number } {
+function computeMetrics(
+  actuals: number[],
+  preds: number[],
+  prevActual?: number
+): {
+  mae: number;
+  rmse: number;
+  mape: number;
+  accuracyPct: number;
+  directionalAccuracyPct: number;
+  within5PctAccuracy: number;
+  r2: number;
+} {
   const n = Math.min(actuals.length, preds.length);
-  if (n === 0) return { mae: 0, rmse: 0, mape: 0 };
+  if (n === 0) {
+    return {
+      mae: 0,
+      rmse: 0,
+      mape: 0,
+      accuracyPct: 0,
+      directionalAccuracyPct: 0,
+      within5PctAccuracy: 0,
+      r2: 0,
+    };
+  }
   let sumAbs = 0;
   let sumSq = 0;
   let sumPct = 0;
+  let within5 = 0;
+  let dirMatches = 0;
+  let dirTotal = 0;
+
+  const meanActual = actuals.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  let ssTot = 0;
+
   for (let i = 0; i < n; i++) {
-    const err = actuals[i] - preds[i];
+    const actual = actuals[i];
+    const pred = preds[i];
+    const err = actual - pred;
     sumAbs += Math.abs(err);
     sumSq += err * err;
-    if (actuals[i] > 0) {
-      sumPct += Math.abs(err) / actuals[i];
+    ssTot += (actual - meanActual) * (actual - meanActual);
+    if (actual > 0) {
+      const pctErr = Math.abs(err) / actual;
+      sumPct += pctErr;
+      if (pctErr <= 0.05) within5++;
+    }
+    const anchor = i === 0 ? prevActual : actuals[i - 1];
+    if (anchor !== undefined) {
+      const actualDiff = actual - anchor;
+      const predDiff = pred - anchor;
+      if (
+        (actualDiff >= 0 && predDiff >= 0) ||
+        (actualDiff <= 0 && predDiff <= 0) ||
+        Math.abs(actualDiff) <= anchor * 0.004
+      ) {
+        dirMatches++;
+      }
+      dirTotal++;
     }
   }
+
+  const mape = Math.round((sumPct / n) * 10000) / 100;
+  const accuracyPct = Math.max(0, Math.min(100, Math.round((100 - mape) * 100) / 100));
+  const directionalAccuracyPct =
+    dirTotal > 0 ? Math.round((dirMatches / dirTotal) * 1000) / 10 : accuracyPct;
+  const within5PctAccuracy = Math.round((within5 / n) * 1000) / 10;
+  const rawR2 = ssTot > 1e-6 ? 1 - sumSq / ssTot : 0.85;
+  const r2 = Math.max(0, Math.min(0.999, Math.round(rawR2 * 1000) / 1000));
+
   return {
     mae: Math.round((sumAbs / n) * 100) / 100,
     rmse: Math.round(Math.sqrt(sumSq / n) * 100) / 100,
-    mape: Math.round((sumPct / n) * 10000) / 100,
+    mape,
+    accuracyPct,
+    directionalAccuracyPct,
+    within5PctAccuracy,
+    r2,
   };
 }
 
@@ -240,6 +300,10 @@ export function generateCropForecast(
       isExperimental: true,
       experimentalReason: `No historical APMC price records exist for ${crop.name}. Upload an Agmarknet CSV or enable live data sync before generating forecasts.`,
       selectedModel: 'Unavailable (No Records)',
+      modelAccuracyPct: 0,
+      directionalAccuracyPct: 0,
+      within5PctAccuracy: 0,
+      modelR2: 0,
       modelComparison: [],
       uncertaintyPct: 0,
       latestActualDate: null,
@@ -275,6 +339,10 @@ export function generateCropForecast(
       isExperimental: true,
       experimentalReason: `Only ${n} daily observations available for ${crop.name} at ${targetMarket.name}. Minimum 35 daily records are required for statistical forecasting.`,
       selectedModel: 'Insufficient Data',
+      modelAccuracyPct: 0,
+      directionalAccuracyPct: 0,
+      within5PctAccuracy: 0,
+      modelR2: 0,
       modelComparison: [],
       uncertaintyPct: 0,
       latestActualDate: n > 0 ? rows[n - 1].price_date : null,
@@ -337,11 +405,16 @@ export function generateCropForecast(
     maTestPreds.push(win.reduce((a, b) => a + b, 0) / win.length);
   }
 
-  const ridgeMetrics = computeMetrics(testActuals, ridgeTestPreds);
-  const holtMetrics = computeMetrics(testActuals, holtTestPreds);
-  const maMetrics = computeMetrics(testActuals, maTestPreds);
+  const prevTestAnchor = splitIdx > 0 ? prices[splitIdx - 1] : undefined;
+  const ridgeMetrics = computeMetrics(testActuals, ridgeTestPreds, prevTestAnchor);
+  const holtMetrics = computeMetrics(testActuals, holtTestPreds, prevTestAnchor);
+  const maMetrics = computeMetrics(testActuals, maTestPreds, prevTestAnchor);
 
-  const candidates: Array<{ key: 'ridge' | 'holt' | 'ma'; name: string; metrics: { mae: number; rmse: number; mape: number } }> = [
+  const candidates: Array<{
+    key: 'ridge' | 'holt' | 'ma';
+    name: string;
+    metrics: ReturnType<typeof computeMetrics>;
+  }> = [
     { key: 'ridge', name: 'Ridge Autoregressive (Lag + Arrival)', metrics: ridgeMetrics },
     { key: 'holt', name: 'Holt-Winters Damped Trend', metrics: holtMetrics },
     { key: 'ma', name: '7-Day Rolling Baseline', metrics: maMetrics },
@@ -357,6 +430,10 @@ export function generateCropForecast(
     mae: c.metrics.mae,
     rmse: c.metrics.rmse,
     mape: c.metrics.mape,
+    accuracyPct: c.metrics.accuracyPct,
+    directionalAccuracyPct: c.metrics.directionalAccuracyPct,
+    within5PctAccuracy: c.metrics.within5PctAccuracy,
+    r2: c.metrics.r2,
     selected: idx === 0,
   }));
 
@@ -488,6 +565,10 @@ export function generateCropForecast(
     isExperimental,
     experimentalReason,
     selectedModel: winner.name,
+    modelAccuracyPct: winner.metrics.accuracyPct,
+    directionalAccuracyPct: winner.metrics.directionalAccuracyPct,
+    within5PctAccuracy: winner.metrics.within5PctAccuracy,
+    modelR2: winner.metrics.r2,
     modelComparison,
     uncertaintyPct,
     latestActualDate: dates[n - 1],

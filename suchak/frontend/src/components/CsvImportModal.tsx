@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { api } from '../lib/api.ts';
+import { useI18n } from '../lib/i18n.ts';
 
 const SAMPLE_CSV = `crop,market,date,minPrice,maxPrice,modalPrice,arrivalsQtl
 arecanut,KA-DVG-01,2026-12-10,41500,45800,43900,320
@@ -16,6 +17,7 @@ export function CsvImportModal({
   onClose: () => void;
   onImported: () => void;
 }) {
+  const { t } = useI18n();
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
@@ -89,14 +91,14 @@ export function CsvImportModal({
       <div className="suchak-card-enhanced bg-dark-surface-container-low border border-dark-primary/35 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-headline text-lg font-semibold text-dark-on-surface">Import Agmarknet / APMC CSV</h2>
+            <h2 className="font-headline text-lg font-semibold text-dark-on-surface">{t.csvModal.title}</h2>
             <p className="text-xs text-dark-on-surface-variant mt-0.5">
-              Upload verified mandi price records (supports crop slug/name and APMC code/name)
+              {t.csvModal.subtitle}
             </p>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.csvModal.close}
             className="p-1.5 text-dark-on-surface-variant hover:text-dark-on-surface rounded-lg hover:bg-dark-surface-container"
           >
             <X className="w-4 h-4" />
@@ -106,7 +108,7 @@ export function CsvImportModal({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium border border-dark-outline-variant bg-dark-surface-container rounded-lg cursor-pointer hover:border-dark-primary/60 text-dark-on-surface">
             <Upload className="w-3.5 h-3.5 text-dark-primary" />
-            Choose CSV File
+            {t.csvModal.chooseFile}
             <input
               type="file"
               accept=".csv,text/csv"
@@ -115,7 +117,7 @@ export function CsvImportModal({
             />
           </label>
           <span className="text-xs text-dark-on-surface-variant font-mono">
-            Codes: KA-KLR-01, KA-BLR-01, KA-DVG-01...
+            {t.csvModal.codesHint}
           </span>
         </div>
 
@@ -143,14 +145,14 @@ export function CsvImportModal({
             onClick={onClose}
             className="px-4 py-2 text-xs font-medium text-dark-on-surface border border-dark-outline-variant bg-dark-surface-container rounded-lg hover:bg-dark-surface-container-high"
           >
-            Close
+            {t.csvModal.close}
           </button>
           <button
             onClick={handleImport}
             disabled={submitting}
             className="suchak-btn-sheen px-4 py-2 text-xs font-semibold bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary rounded-lg disabled:opacity-50"
           >
-            {submitting ? 'Importing...' : 'Import Into Database'}
+            {submitting ? t.csvModal.importing : t.csvModal.importBtn}
           </button>
         </div>
       </div>

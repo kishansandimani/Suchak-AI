@@ -78,16 +78,207 @@ const VOICE_LABELS: Record<LangCode, { badge: string; bcp47: string; promptSampl
     idleHint: 'Tap Speak to ask a Karnataka mandi question aloud.',
   },
   kn: {
-    badge: 'VOICE · ಕನ್ನಡ',
+    badge: 'ಧ್ವನಿ · ಕನ್ನಡ',
     bcp47: 'kn-IN',
     promptSample: 'ಪ್ರಸ್ತುತ ಟೊಮೆಟೊ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಮತ್ತು ಮುಂದಿನ ವಾರದ ಮುನ್ಸೂಚನೆ ಏನು?',
-    idleHint: 'ಕನ್ನಡದಲ್ಲಿ ಮಾರುಕಟ್ಟೆ ಪ್ರಶ್ನೆ ಕೇಳಲು Speak ಒತ್ತಿರಿ.',
+    idleHint: 'ಕನ್ನಡದಲ್ಲಿ ಮಾರುಕಟ್ಟೆ ಪ್ರಶ್ನೆ ಕೇಳಲು ಈಗ ಮಾತನಾಡಿ ಒತ್ತಿರಿ.',
   },
   hi: {
-    badge: 'VOICE · हिन्दी',
+    badge: 'आवाज़ · हिन्दी',
     bcp47: 'hi-IN',
     promptSample: 'प्याज बेचने के लिए कर्नाटक की कौन सी मंडी सबसे बेहतर है?',
-    idleHint: 'हिंदी में मंडी प्रश्न पूछने के लिए Speak दबाएं।',
+    idleHint: 'हिंदी में मंडी प्रश्न पूछने के लिए अभी बोलें दबाएं।',
+  },
+};
+
+const CHAT_TEXT: Record<
+  LangCode,
+  {
+    launcherBubble: string;
+    openAria: string;
+    voiceTitle: string;
+    aiTitle: string;
+    voiceSubtitle: string;
+    chatSubtitle: string;
+    clearTitle: string;
+    expandTitle: string;
+    minimizeTitle: string;
+    closeTitle: string;
+    tabChat: string;
+    tabVoice: string;
+    voiceOn: string;
+    voiceOff: string;
+    autoVoiceOnTitle: string;
+    autoVoiceOffTitle: string;
+    preparingAudio: string;
+    stop: string;
+    speak: string;
+    copied: string;
+    copy: string;
+    regenerate: string;
+    querying: string;
+    sendAria: string;
+    listeningBadge: string;
+    synthesizingBadge: string;
+    speakingBadge: string;
+    listeningHint: string;
+    analyzingHint: string;
+    synthesizingHint: string;
+    speakingHint: string;
+    liveTranscript: string;
+    suchakResponse: string;
+    stopAudio: string;
+    speakNow: string;
+    speakReply: string;
+    sampleQuery: string;
+    switchToText: string;
+    speechUnavailable: string;
+    micDenied: string;
+    voiceStopped: (err?: string) => string;
+    micFailed: string;
+    serviceError: string;
+  }
+> = {
+  en: {
+    launcherBubble: 'Ask me about Karnataka mandis!',
+    openAria: 'Open SUCHAK AI Assistant',
+    voiceTitle: 'SUCHAK Voice',
+    aiTitle: 'SUCHAK AI',
+    voiceSubtitle: 'English · ಕನ್ನಡ · हिन्दी Voice Companion',
+    chatSubtitle: 'Your friendly Karnataka mandi companion',
+    clearTitle: 'Clear conversation',
+    expandTitle: 'Expand assistant',
+    minimizeTitle: 'Minimize assistant',
+    closeTitle: 'Close assistant',
+    tabChat: 'Chat',
+    tabVoice: 'Voice',
+    voiceOn: 'Voice On',
+    voiceOff: 'Voice',
+    autoVoiceOnTitle: 'Auto Voice Output: On',
+    autoVoiceOffTitle: 'Auto Voice Output: Off',
+    preparingAudio: 'Preparing audio...',
+    stop: 'Stop',
+    speak: 'Speak',
+    copied: 'Copied',
+    copy: 'Copy',
+    regenerate: 'Regenerate',
+    querying: 'Querying Karnataka APMCs...',
+    sendAria: 'Send message',
+    listeningBadge: 'LISTENING',
+    synthesizingBadge: 'SYNTHESIZING VOICE',
+    speakingBadge: 'SPEAKING',
+    listeningHint: 'Listening... speak your market question.',
+    analyzingHint: 'Analyzing Karnataka APMC markets...',
+    synthesizingHint: 'Generating natural voice output...',
+    speakingHint: 'Speaking market answer...',
+    liveTranscript: 'Live Transcript',
+    suchakResponse: 'SUCHAK Response',
+    stopAudio: 'Stop Audio',
+    speakNow: 'Speak Now',
+    speakReply: 'Speak Reply',
+    sampleQuery: 'Sample Voice Query',
+    switchToText: 'Switch to Text',
+    speechUnavailable:
+      'Browser SpeechRecognition is unavailable in this environment. Use Sample Voice Query below or switch to Chat.',
+    micDenied: 'Microphone permission was denied. Allow mic access or tap Sample Voice Query.',
+    voiceStopped: (err) =>
+      `Voice recognition stopped (${err || 'unavailable'}). Try Sample Voice Query or Chat.`,
+    micFailed: 'Unable to start microphone capture. Tap Sample Voice Query or switch to Chat.',
+    serviceError: 'Unable to reach SUCHAK AI service.',
+  },
+  kn: {
+    launcherBubble: 'ಕರ್ನಾಟಕ ಮಂಡಿಗಳ ಬಗ್ಗೆ ಕೇಳಿ!',
+    openAria: 'ಸೂಚಕ್ AI ಸಹಾಯಕವನ್ನು ತೆರೆಯಿರಿ',
+    voiceTitle: 'ಸೂಚಕ್ ಧ್ವನಿ',
+    aiTitle: 'ಸೂಚಕ್ AI',
+    voiceSubtitle: 'English · ಕನ್ನಡ · हिन्दी ಧ್ವನಿ ಸಹಾಯಕ',
+    chatSubtitle: 'ನಿಮ್ಮ ಸ್ನೇಹಿ ಕರ್ನಾಟಕ ಮಂಡಿ ಸಹಾಯಕ',
+    clearTitle: 'ಸಂಭಾಷಣೆ ತೆರವುಗೊಳಿಸಿ',
+    expandTitle: 'ಸಹಾಯಕವನ್ನು ವಿಸ್ತರಿಸಿ',
+    minimizeTitle: 'ಸಹಾಯಕವನ್ನು ಕುಗ್ಗಿಸಿ',
+    closeTitle: 'ಸಹಾಯಕವನ್ನು ಮುಚ್ಚಿ',
+    tabChat: 'ಚಾಟ್',
+    tabVoice: 'ಧ್ವನಿ',
+    voiceOn: 'ಧ್ವನಿ ಆನ್',
+    voiceOff: 'ಧ್ವನಿ',
+    autoVoiceOnTitle: 'ಸ್ವಯಂ ಧ್ವನಿ ಔಟ್‌ಪುಟ್: ಆನ್',
+    autoVoiceOffTitle: 'ಸ್ವಯಂ ಧ್ವನಿ ಔಟ್‌ಪುಟ್: ಆಫ್',
+    preparingAudio: 'ಆಡಿಯೋ ಸಿದ್ಧವಾಗುತ್ತಿದೆ...',
+    stop: 'ನಿಲ್ಲಿಸಿ',
+    speak: 'ಆಲಿಸಿ',
+    copied: 'ನಕಲಿಸಲಾಗಿದೆ',
+    copy: 'ನಕಲಿಸಿ',
+    regenerate: 'ಮತ್ತೆ ರಚಿಸಿ',
+    querying: 'ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
+    sendAria: 'ಸಂದೇಶ ಕಳುಹಿಸಿ',
+    listeningBadge: 'ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದೆ',
+    synthesizingBadge: 'ಧ್ವನಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ',
+    speakingBadge: 'ಮಾತನಾಡುತ್ತಿದೆ',
+    listeningHint: 'ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದೆ... ನಿಮ್ಮ ಮಾರುಕಟ್ಟೆ ಪ್ರಶ್ನೆಯನ್ನು ಹೇಳಿ.',
+    analyzingHint: 'ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳನ್ನು ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ...',
+    synthesizingHint: 'ಸಹಜ ಧ್ವನಿ ಉತ್ತರವನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ...',
+    speakingHint: 'ಮಾರುಕಟ್ಟೆ ಉತ್ತರವನ್ನು ಓದಲಾಗುತ್ತಿದೆ...',
+    liveTranscript: 'ನೇರ ಲಿಪ್ಯಂತರ',
+    suchakResponse: 'ಸೂಚಕ್ ಉತ್ತರ',
+    stopAudio: 'ಆಡಿಯೋ ನಿಲ್ಲಿಸಿ',
+    speakNow: 'ಈಗ ಮಾತನಾಡಿ',
+    speakReply: 'ಉತ್ತರ ಕೇಳಿ',
+    sampleQuery: 'ಮಾದರಿ ಧ್ವನಿ ಪ್ರಶ್ನೆ',
+    switchToText: 'ಪಠ್ಯಕ್ಕೆ ಬದಲಿಸಿ',
+    speechUnavailable:
+      'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ. ಕೆಳಗಿನ ಮಾದರಿ ಧ್ವನಿ ಪ್ರಶ್ನೆ ಬಳಸಿ ಅಥವಾ ಚಾಟ್‌ಗೆ ಬದಲಿಸಿ.',
+    micDenied: 'ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಅನುಮತಿ ನೀಡಿ ಅಥವಾ ಮಾದರಿ ಧ್ವನಿ ಪ್ರಶ್ನೆ ಒತ್ತಿರಿ.',
+    voiceStopped: (err) =>
+      `ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ನಿಂತಿದೆ (${err || 'ಲಭ್ಯವಿಲ್ಲ'}). ಮಾದರಿ ಧ್ವನಿ ಪ್ರಶ್ನೆ ಅಥವಾ ಚಾಟ್ ಪ್ರಯತ್ನಿಸಿ.`,
+    micFailed: 'ಮೈಕ್ರೊಫೋನ್ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮಾದರಿ ಧ್ವನಿ ಪ್ರಶ್ನೆ ಒತ್ತಿರಿ ಅಥವಾ ಚಾಟ್‌ಗೆ ಬದಲಿಸಿ.',
+    serviceError: 'ಸೂಚಕ್ AI ಸೇವೆಯನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ.',
+  },
+  hi: {
+    launcherBubble: 'कर्नाटक मंडियों के बारे में पूछें!',
+    openAria: 'सूचक AI सहायक खोलें',
+    voiceTitle: 'सूचक आवाज़',
+    aiTitle: 'सूचक AI',
+    voiceSubtitle: 'English · ಕನ್ನಡ · हिन्दी वॉइस साथी',
+    chatSubtitle: 'आपका कर्नाटक मंडी बाज़ार साथी',
+    clearTitle: 'बातचीत साफ़ करें',
+    expandTitle: 'सहायक बड़ा करें',
+    minimizeTitle: 'सहायक छोटा करें',
+    closeTitle: 'सहायक बंद करें',
+    tabChat: 'चैट',
+    tabVoice: 'आवाज़',
+    voiceOn: 'आवाज़ चालू',
+    voiceOff: 'आवाज़',
+    autoVoiceOnTitle: 'ऑटो वॉइस आउटपुट: चालू',
+    autoVoiceOffTitle: 'ऑटो वॉइस आउटपुट: बंद',
+    preparingAudio: 'ऑडियो तैयार हो रहा है...',
+    stop: 'रोकें',
+    speak: 'सुनें',
+    copied: 'कॉपी किया',
+    copy: 'कॉपी करें',
+    regenerate: 'फिर से बनाएं',
+    querying: 'कर्नाटक एपीएमसी डेटा देखा जा रहा है...',
+    sendAria: 'संदेश भेजें',
+    listeningBadge: 'सुन रहा है',
+    synthesizingBadge: 'आवाज़ तैयार हो रही है',
+    speakingBadge: 'बोल रहा है',
+    listeningHint: 'सुन रहा है... अपना मंडी प्रश्न बोलें।',
+    analyzingHint: 'कर्नाटक एपीएमसी मंडियों का विश्लेषण हो रहा है...',
+    synthesizingHint: 'प्राकृतिक आवाज़ उत्तर तैयार हो रहा है...',
+    speakingHint: 'मंडी उत्तर सुनाया जा रहा है...',
+    liveTranscript: 'लाइव ट्रांसक्रिप्ट',
+    suchakResponse: 'सूचक उत्तर',
+    stopAudio: 'ऑडियो रोकें',
+    speakNow: 'अभी बोलें',
+    speakReply: 'उत्तर सुनें',
+    sampleQuery: 'नमूना वॉइस प्रश्न',
+    switchToText: 'टेक्स्ट पर जाएं',
+    speechUnavailable:
+      'इस वातावरण में ब्राउज़र वॉइस पहचान उपलब्ध नहीं है। नीचे नमूना वॉइस प्रश्न चुनें या चैट पर जाएं।',
+    micDenied: 'माइक्रोफ़ोन अनुमति अस्वीकार की गई। माइक अनुमति दें या नमूना वॉइस प्रश्न दबाएं।',
+    voiceStopped: (err) =>
+      `वॉइस पहचान रुक गई (${err || 'अनुपलब्ध'})। नमूना वॉइस प्रश्न या चैट आज़माएं।`,
+    micFailed: 'माइक्रोफ़ोन शुरू नहीं हो सका। नमूना वॉइस प्रश्न दबाएं या चैट पर जाएं।',
+    serviceError: 'सूचक AI सेवा से संपर्क नहीं हो सका।',
   },
 };
 
@@ -205,17 +396,25 @@ export function SuchakChatbot({
   const ttsLoadingId = voiceState.status === 'loading' ? voiceState.activeId : null;
   const speakingMsgId = voiceState.status === 'speaking' ? voiceState.activeId : null;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const ct = CHAT_TEXT[language];
+
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome',
       role: 'assistant',
-      text: WELCOME_MESSAGE.en,
+      text: WELCOME_MESSAGE[language],
       time: nowLabel(),
     },
   ]);
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id.startsWith('welcome') ? { ...m, text: WELCOME_MESSAGE[language] } : m))
+    );
+  }, [language]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -278,7 +477,7 @@ export function SuchakChatbot({
         void speakText(res.reply, language, assistantMsg.id);
       }
     } catch (err) {
-      const errText = err instanceof Error ? err.message : 'Unable to reach SUCHAK AI service.';
+      const errText = err instanceof Error ? err.message : ct.serviceError;
       setMessages((prev) => [
         ...prev,
         {
@@ -338,9 +537,7 @@ export function SuchakChatbot({
     const SpeechRec = getSpeechRecognitionCtor();
 
     if (!SpeechRec) {
-      setVoiceNote(
-        'Browser SpeechRecognition is unavailable in this environment. Use Sample Voice Query below or switch to Chat.'
-      );
+      setVoiceNote(ct.speechUnavailable);
       return;
     }
 
@@ -364,11 +561,7 @@ export function SuchakChatbot({
 
       rec.onerror = (ev) => {
         setListening(false);
-        setVoiceNote(
-          ev.error === 'not-allowed'
-            ? 'Microphone permission was denied. Allow mic access or tap Sample Voice Query.'
-            : `Voice recognition stopped (${ev.error || 'unavailable'}). Try Sample Voice Query or Chat.`
-        );
+        setVoiceNote(ev.error === 'not-allowed' ? ct.micDenied : ct.voiceStopped(ev.error));
       };
 
       rec.onend = () => {
@@ -384,7 +577,7 @@ export function SuchakChatbot({
       rec.start();
     } catch {
       setListening(false);
-      setVoiceNote('Unable to start microphone capture. Tap Sample Voice Query or switch to Chat.');
+      setVoiceNote(ct.micFailed);
     }
   };
 
@@ -393,7 +586,7 @@ export function SuchakChatbot({
       <div className="suchak-ai-launcher-wrap">
         <div className="suchak-ai-bubble">
           <span className="w-2 h-2 rounded-full bg-dark-primary animate-pulse" />
-          <span>Ask me about Karnataka mandis!</span>
+          <span>{ct.launcherBubble}</span>
         </div>
         <button
           type="button"
@@ -401,7 +594,7 @@ export function SuchakChatbot({
             setMinimized(false);
             onOpen();
           }}
-          aria-label="Open SUCHAK AI Assistant"
+          aria-label={ct.openAria}
           className="suchak-ai-launcher"
         >
           <SuchakCuteMascot size={48} />
@@ -412,7 +605,7 @@ export function SuchakChatbot({
 
   return (
     <aside
-      aria-label="SUCHAK AI Assistant"
+      aria-label={ct.aiTitle}
       className={`suchak-ai-panel ${minimized ? 'is-minimized' : ''}`}
     >
       {/* Gradient Aurora Header */}
@@ -424,16 +617,14 @@ export function SuchakChatbot({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-headline font-semibold text-sm text-dark-on-surface">
-                {mode === 'voice' ? 'SUCHAK Voice' : 'SUCHAK AI'}
+                {mode === 'voice' ? ct.voiceTitle : ct.aiTitle}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-dark-primary-container/20 text-dark-primary text-[10px] font-label truncate max-w-[140px]">
                 {activeSectionLabel}
               </span>
             </div>
             <p className="text-[11px] text-dark-on-surface-variant truncate">
-              {mode === 'voice'
-                ? 'English · ಕನ್ನಡ · हिन्दी Voice Companion'
-                : 'Your friendly Karnataka mandi companion'}
+              {mode === 'voice' ? ct.voiceSubtitle : ct.chatSubtitle}
             </p>
           </div>
         </div>
@@ -442,8 +633,8 @@ export function SuchakChatbot({
           <button
             type="button"
             onClick={handleClear}
-            title="Clear conversation"
-            aria-label="Clear conversation"
+            title={ct.clearTitle}
+            aria-label={ct.clearTitle}
             className="p-1.5 rounded-DEFAULT hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
@@ -451,8 +642,8 @@ export function SuchakChatbot({
           <button
             type="button"
             onClick={() => setMinimized((m) => !m)}
-            title={minimized ? 'Expand assistant' : 'Minimize assistant'}
-            aria-label={minimized ? 'Expand assistant' : 'Minimize assistant'}
+            title={minimized ? ct.expandTitle : ct.minimizeTitle}
+            aria-label={minimized ? ct.expandTitle : ct.minimizeTitle}
             className="p-1.5 rounded-DEFAULT hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">
@@ -465,8 +656,8 @@ export function SuchakChatbot({
               stopAudio();
               onClose();
             }}
-            title="Close assistant"
-            aria-label="Close assistant"
+            title={ct.closeTitle}
+            aria-label={ct.closeTitle}
             className="p-1.5 rounded-DEFAULT hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
@@ -491,7 +682,7 @@ export function SuchakChatbot({
                     : 'text-dark-on-surface-variant hover:text-dark-on-surface'
                 }`}
               >
-                Chat
+                {ct.tabChat}
               </button>
               <button
                 type="button"
@@ -503,7 +694,7 @@ export function SuchakChatbot({
                 }`}
               >
                 <span className="material-symbols-outlined text-[14px]">mic</span>
-                Voice
+                {ct.tabVoice}
               </button>
             </div>
 
@@ -518,8 +709,8 @@ export function SuchakChatbot({
                     setAutoVoiceOutput(true);
                   }
                 }}
-                title={autoVoiceOutput ? 'Auto Voice Output: On' : 'Auto Voice Output: Off'}
-                aria-label="Toggle automatic voice output"
+                title={autoVoiceOutput ? ct.autoVoiceOnTitle : ct.autoVoiceOffTitle}
+                aria-label={autoVoiceOutput ? ct.autoVoiceOnTitle : ct.autoVoiceOffTitle}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-DEFAULT text-[11px] font-semibold border transition-colors ${
                   autoVoiceOutput || speaking
                     ? 'border-dark-secondary/60 bg-dark-secondary-container/20 text-dark-secondary'
@@ -529,7 +720,7 @@ export function SuchakChatbot({
                 <span className="material-symbols-outlined text-[14px]">
                   {autoVoiceOutput || speaking ? 'volume_up' : 'volume_off'}
                 </span>
-                <span>{autoVoiceOutput ? 'Voice On' : 'Voice'}</span>
+                <span>{autoVoiceOutput ? ct.voiceOn : ct.voiceOff}</span>
               </button>
               {(
                 [
@@ -617,10 +808,10 @@ export function SuchakChatbot({
                           </span>
                           <span>
                             {ttsLoadingId === m.id
-                              ? 'Preparing audio...'
+                              ? ct.preparingAudio
                               : speakingMsgId === m.id
-                              ? 'Stop'
-                              : 'Speak'}
+                              ? ct.stop
+                              : ct.speak}
                           </span>
                         </button>
                       )}
@@ -631,7 +822,7 @@ export function SuchakChatbot({
                             onClick={() => void handleCopy(m.id, m.text)}
                             className="text-dark-primary hover:underline"
                           >
-                            {copiedId === m.id ? 'Copied' : 'Copy'}
+                            {copiedId === m.id ? ct.copied : ct.copy}
                           </button>
                           <button
                             type="button"
@@ -639,7 +830,7 @@ export function SuchakChatbot({
                             disabled={loading}
                             className="text-dark-primary hover:underline disabled:opacity-40"
                           >
-                            Regenerate
+                            {ct.regenerate}
                           </button>
                         </>
                       )}
@@ -654,7 +845,7 @@ export function SuchakChatbot({
                       <span className="suchak-typing-dot" style={{ animationDelay: '0.18s' }} />
                       <span className="suchak-typing-dot" style={{ animationDelay: '0.36s' }} />
                       <span className="text-xs text-dark-on-surface-variant ml-1">
-                        Querying Karnataka APMCs...
+                        {ct.querying}
                       </span>
                     </div>
                   </div>
@@ -686,7 +877,7 @@ export function SuchakChatbot({
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
-                  aria-label="Send message"
+                  aria-label={ct.sendAria}
                   className="w-9 h-9 rounded-DEFAULT bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary flex items-center justify-center shrink-0 disabled:opacity-40 hover:opacity-95 transition-opacity"
                 >
                   <span className="material-symbols-outlined text-[18px]">send</span>
@@ -699,22 +890,22 @@ export function SuchakChatbot({
               <div className="flex flex-col items-center gap-1.5">
                 <span className="px-2.5 py-1 rounded-full bg-dark-surface-container border border-dark-outline-variant/60 text-[11px] font-mono text-dark-primary uppercase">
                   {listening
-                    ? `LISTENING · ${language.toUpperCase()}`
+                    ? `${ct.listeningBadge} · ${language.toUpperCase()}`
                     : ttsLoadingId
-                    ? `SYNTHESIZING VOICE · ${language.toUpperCase()}`
+                    ? `${ct.synthesizingBadge} · ${language.toUpperCase()}`
                     : speaking
-                    ? `SPEAKING · ${language.toUpperCase()}`
+                    ? `${ct.speakingBadge} · ${language.toUpperCase()}`
                     : VOICE_LABELS[language].badge}
                 </span>
                 <p className="text-sm font-medium text-dark-on-surface">
                   {listening
-                    ? 'Listening... speak your market question.'
+                    ? ct.listeningHint
                     : loading
-                    ? 'Analyzing Karnataka APMC markets...'
+                    ? ct.analyzingHint
                     : ttsLoadingId
-                    ? 'Generating natural voice output...'
+                    ? ct.synthesizingHint
                     : speaking
-                    ? 'Speaking market answer...'
+                    ? ct.speakingHint
                     : VOICE_LABELS[language].idleHint}
                 </p>
               </div>
@@ -749,7 +940,7 @@ export function SuchakChatbot({
               <div className="w-full rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/60 p-3.5 text-left text-xs space-y-2">
                 <div>
                   <span className="text-[10px] font-mono text-dark-primary uppercase block mb-0.5">
-                    Live Transcript
+                    {ct.liveTranscript}
                   </span>
                   <p className="text-dark-on-surface">
                     {voiceTranscript || `"${VOICE_LABELS[language].promptSample}"`}
@@ -758,7 +949,7 @@ export function SuchakChatbot({
                 {voiceReply && (
                   <div className="pt-2 border-t border-dark-outline-variant/40">
                     <span className="text-[10px] font-mono text-dark-secondary uppercase block mb-0.5">
-                      SUCHAK Response
+                      {ct.suchakResponse}
                     </span>
                     <p className="text-dark-on-surface-variant leading-relaxed line-clamp-4">
                       {voiceReply}
@@ -781,7 +972,7 @@ export function SuchakChatbot({
                     className="px-4 py-2 rounded-full bg-dark-error-container text-dark-on-error-container font-semibold text-xs inline-flex items-center gap-1.5"
                   >
                     <span className="material-symbols-outlined text-[18px]">stop_circle</span>
-                    Stop Audio
+                    {ct.stopAudio}
                   </button>
                 ) : (
                   <button
@@ -791,7 +982,7 @@ export function SuchakChatbot({
                     className="suchak-btn-sheen px-4 py-2 rounded-full bg-gradient-to-r from-dark-primary-container to-secondary-70 text-dark-on-primary font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <span className="material-symbols-outlined text-[18px]">mic</span>
-                    Speak Now
+                    {ct.speakNow}
                   </button>
                 )}
 
@@ -802,7 +993,7 @@ export function SuchakChatbot({
                     className="px-3.5 py-2 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/40 text-dark-secondary text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-dark-secondary-container/35"
                   >
                     <span className="material-symbols-outlined text-[16px]">volume_up</span>
-                    Speak Reply
+                    {ct.speakReply}
                   </button>
                 )}
 
@@ -816,7 +1007,7 @@ export function SuchakChatbot({
                   }}
                   className="px-3.5 py-2 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-primary text-xs font-semibold hover:bg-dark-surface-container-high disabled:opacity-50"
                 >
-                  Sample Voice Query
+                  {ct.sampleQuery}
                 </button>
 
                 <button
@@ -827,7 +1018,7 @@ export function SuchakChatbot({
                   }}
                   className="px-3.5 py-2 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface text-xs font-semibold hover:bg-dark-surface-container-high"
                 >
-                  Switch to Text
+                  {ct.switchToText}
                 </button>
               </div>
             </div>

@@ -11,6 +11,13 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (
+      path.includes('/api/weather') &&
+      (res.status === 429 || data?.status === 'RESOURCE_EXHAUSTED' || data?.quotaExceeded) &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data as T;
@@ -172,6 +179,10 @@ export interface ForecastResponse {
   isExperimental: boolean;
   experimentalReason: string | null;
   selectedModel: string;
+  modelAccuracyPct: number;
+  directionalAccuracyPct: number;
+  within5PctAccuracy: number;
+  modelR2: number;
   modelComparison: Array<{
     modelName: string;
     trainSize: number;
@@ -179,6 +190,10 @@ export interface ForecastResponse {
     mae: number;
     rmse: number;
     mape: number;
+    accuracyPct: number;
+    directionalAccuracyPct: number;
+    within5PctAccuracy: number;
+    r2: number;
     selected: boolean;
   }>;
   uncertaintyPct: number;
@@ -450,7 +465,135 @@ export const api = {
     return `${API_BASE}/api/data/export?${qs.toString()}`;
   },
   fetchModelOverview: () => requestJson<ModelOverviewResponse>('/api/models/overview'),
+  fetchTrustScore: (token?: string) =>
+    requestJson<TrustScoreProfile>('/api/trust-score', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  endorseTrustScore: (token?: string) =>
+    requestJson<TrustScoreProfile & { delta: number }>('/api/trust-score/endorse', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  fetchWeather: (marketId?: number, lang: 'en' | 'kn' | 'hi' = 'en') => {
+    const qs = new URLSearchParams({ lang });
+    if (marketId) qs.set('marketId', String(marketId));
+    return requestJson<WeatherForecastResponse>(`/api/weather?${qs.toString()}`);
+  },
 };
+
+export interface WeatherForecastResponse {
+  market: {
+    id: number;
+    name: string;
+    apmcCode: string;
+    districtName: string;
+    region: string;
+    lat: number;
+    lng: number;
+  };
+  markets: Array<{
+    id: number;
+    name: string;
+    apmcCode: string;
+    districtName: string;
+    region: string;
+    lat: number;
+    lng: number;
+  }>;
+  fetchedAt: string;
+  current: {
+    observedAt: string;
+    timeZone: string;
+    isDaytime: boolean;
+    conditionType: string;
+    description: string;
+    iconBaseUri: string | null;
+    temperatureC: number | null;
+    feelsLikeC: number | null;
+    humidityPct: number | null;
+    uvIndex: number | null;
+    rainProbabilityPct: number | null;
+    precipitationMm: number | null;
+    thunderstormProbabilityPct: number | null;
+    cloudCoverPct: number | null;
+    visibilityKm: number | null;
+    pressureMb: number | null;
+    windSpeedKmh: number | null;
+    windGustKmh: number | null;
+    windDirectionCardinal: string | null;
+    past24hMaxC: number | null;
+    past24hMinC: number | null;
+    past24hRainMm: number | null;
+  };
+  daily: Array<{
+    date: string;
+    maxTempC: number | null;
+    minTempC: number | null;
+    feelsLikeMaxC: number | null;
+    feelsLikeMinC: number | null;
+    sunriseTime: string | null;
+    sunsetTime: string | null;
+    daytime: WeatherPeriodItem | null;
+    nighttime: WeatherPeriodItem | null;
+  }>;
+  alerts: Array<{
+    alertId: string;
+    title: string;
+    eventType: string;
+    areaName: string;
+    description: string;
+    severity: string;
+    certainty: string;
+    urgency: string;
+    instructions: string[];
+    startTime: string | null;
+    expirationTime: string | null;
+    dataSource: {
+      publisher: string;
+      name: string;
+      authorityUri: string;
+    } | null;
+  }>;
+  advisories: Array<{
+    code: 'rain_yard' | 'heat_perishable' | 'humidity_storage' | 'favorable_dispatch';
+    severity: 'High' | 'Moderate' | 'Low';
+    metricValue: string;
+  }>;
+}
+
+export interface WeatherPeriodItem {
+  conditionType: string;
+  description: string;
+  iconBaseUri: string | null;
+  humidityPct: number | null;
+  uvIndex: number | null;
+  rainProbabilityPct: number | null;
+  precipitationMm: number | null;
+  thunderstormProbabilityPct: number | null;
+  windSpeedKmh: number | null;
+  windDirectionCardinal: string | null;
+  cloudCoverPct: number | null;
+}
+
+export interface TrustScoreProfile {
+  identifier: string;
+  displayName: string;
+  role: 'fpo' | 'analyst';
+  organization: string;
+  publicHandle: string;
+  overallScore: number;
+  tierKey: 'gold' | 'trusted' | 'verified';
+  percentile: number;
+  endorsementsCount: number;
+  verifiedBatches: number;
+  onTimeRatePct: number;
+  updatedAt: string;
+  pillars: Array<{
+    key: 'kyc' | 'reporting' | 'reliability' | 'community';
+    score: number;
+    weightPct: number;
+  }>;
+}
 
 export interface DataRecordsResponse {
   records: Array<{
@@ -495,6 +638,10 @@ export interface ModelOverviewResponse {
     mae: number;
     rmse: number;
     mape: number;
+    accuracyPct: number;
+    directionalAccuracyPct: number;
+    within5PctAccuracy: number;
+    r2: number;
     trainSize: number;
     testSize: number;
   }>;

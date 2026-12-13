@@ -61,6 +61,10 @@ export interface ModelMetric {
   mae: number;
   rmse: number;
   mape: number;
+  accuracyPct: number;
+  directionalAccuracyPct: number;
+  within5PctAccuracy: number;
+  r2: number;
   selected: boolean;
 }
 
@@ -76,6 +80,10 @@ export interface ForecastResult {
   isExperimental: boolean;
   experimentalReason: string | null;
   selectedModel: string;
+  modelAccuracyPct: number;
+  directionalAccuracyPct: number;
+  within5PctAccuracy: number;
+  modelR2: number;
   modelComparison: ModelMetric[];
   uncertaintyPct: number;
   latestActualDate: string | null;

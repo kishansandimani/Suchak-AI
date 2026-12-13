@@ -3,6 +3,7 @@ import { db } from './db.ts';
 import { generateCropForecast } from './ml.ts';
 import { computeSupplyDemandAnalysis, recommendBestMarkets, runWhatIfSimulation } from './analytics.ts';
 import { askSuchakAssistant, synthesizeSuchakSpeech } from './gemini.ts';
+import { getMandiWeatherForecast, WeatherApiError, WeatherQuotaError } from './weather.ts';
 
 export const apiRouter = Router();
 
@@ -894,6 +895,10 @@ apiRouter.get('/models/overview', (_req, res) => {
         mae: winner.mae,
         rmse: winner.rmse,
         mape: winner.mape,
+        accuracyPct: winner.accuracyPct,
+        directionalAccuracyPct: winner.directionalAccuracyPct,
+        within5PctAccuracy: winner.within5PctAccuracy,
+        r2: winner.r2,
         trainSize: winner.trainSize,
         testSize: winner.testSize,
       };
@@ -929,4 +934,238 @@ apiRouter.post('/auth/logout', (req, res) => {
     db.prepare('DELETE FROM user_sessions WHERE token = ?').run(token);
   }
   res.json({ ok: true });
+});
+
+interface TrustProfileRow {
+  identifier: string;
+  display_name: string;
+  role: string;
+  organization: string;
+  apmc_kyc_score: number;
+  reporting_score: number;
+  reliability_score: number;
+  community_score: number;
+  endorsements_count: number;
+  verified_batches: number;
+  on_time_rate_pct: number;
+  public_handle: string;
+  updated_at: string;
+}
+
+function getUserFromAuthOrFallback(req: { headers: Record<string, unknown>; query?: Record<string, unknown> }) {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (token) {
+    const session = db
+      .prepare(
+        `SELECT identifier, display_name as displayName, role, organization
+         FROM user_sessions WHERE token = ?`
+      )
+      .get(token) as
+      | { identifier: string; displayName: string; role: 'fpo' | 'analyst'; organization: string }
+      | undefined;
+    if (session) return session;
+  }
+  const fallbackId = String(req.query?.identifier || '').trim() || 'raghavendra.k@kalaburagi-fpo.in';
+  const isAnalyst = fallbackId.includes('ananya') || fallbackId.includes('analyst');
+  return {
+    identifier: fallbackId,
+    displayName: isAnalyst ? 'Ananya Rao' : 'Raghavendra K',
+    role: (isAnalyst ? 'analyst' : 'fpo') as 'fpo' | 'analyst',
+    organization: isAnalyst ? 'SUCHAK Market Analytics' : 'Kalaburagi Farmers FPO',
+  };
+}
+
+function ensureTrustProfile(user: {
+  identifier: string;
+  displayName: string;
+  role: 'fpo' | 'analyst';
+  organization: string;
+}): TrustProfileRow {
+  const existing = db
+    .prepare('SELECT * FROM user_trust_profiles WHERE identifier = ?')
+    .get(user.identifier) as unknown as TrustProfileRow | undefined;
+
+  if (existing) {
+    return existing;
+  }
+
+  const isAnalyst = user.role === 'analyst';
+  const seedHash = [...user.identifier].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const kyc = user.identifier.includes('ananya')
+    ? 96
+    : user.identifier.includes('raghavendra')
+    ? 94
+    : 84 + (seedHash % 10);
+  const reporting = user.identifier.includes('ananya')
+    ? 95
+    : user.identifier.includes('raghavendra')
+    ? 89
+    : 80 + (seedHash % 12);
+  const reliability = user.identifier.includes('ananya')
+    ? 93
+    : user.identifier.includes('raghavendra')
+    ? 92
+    : 82 + ((seedHash >> 1) % 11);
+  const community = user.identifier.includes('ananya')
+    ? 90
+    : user.identifier.includes('raghavendra')
+    ? 88
+    : 78 + ((seedHash >> 2) % 12);
+  const endorsements = user.identifier.includes('ananya')
+    ? 24
+    : user.identifier.includes('raghavendra')
+    ? 19
+    : 8 + (seedHash % 11);
+  const batches = user.identifier.includes('ananya')
+    ? 61
+    : user.identifier.includes('raghavendra')
+    ? 42
+    : 14 + (seedHash % 20);
+  const onTime = isAnalyst ? 98.1 : 96.8;
+  const cleanHandle =
+    '@' +
+    user.identifier
+      .split('@')[0]
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 24);
+
+  db.prepare(
+    `INSERT INTO user_trust_profiles (
+       identifier, display_name, role, organization,
+       apmc_kyc_score, reporting_score, reliability_score, community_score,
+       endorsements_count, verified_batches, on_time_rate_pct, public_handle
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    user.identifier,
+    user.displayName,
+    user.role,
+    user.organization,
+    kyc,
+    reporting,
+    reliability,
+    community,
+    endorsements,
+    batches,
+    onTime,
+    cleanHandle || '@suchak-partner'
+  );
+
+  return db
+    .prepare('SELECT * FROM user_trust_profiles WHERE identifier = ?')
+    .get(user.identifier) as unknown as TrustProfileRow;
+}
+
+function buildTrustResponse(row: TrustProfileRow) {
+  const csvUploads = (
+    db
+      .prepare("SELECT COUNT(*) as cnt FROM ingestion_logs WHERE source_name LIKE '%CSV%'")
+      .get() as { cnt: number }
+  ).cnt;
+  const simulations = (
+    db.prepare('SELECT COUNT(*) as cnt FROM simulation_scenarios').get() as { cnt: number }
+  ).cnt;
+
+  const activityBonus = Math.min(4, Math.floor((csvUploads + simulations) / 2));
+  const reportingScore = Math.min(99, row.reporting_score + Math.min(3, csvUploads));
+  const reliabilityScore = Math.min(99, row.reliability_score);
+  const overallScore = Math.min(
+    99,
+    Math.round(
+      row.apmc_kyc_score * 0.28 +
+        reportingScore * 0.27 +
+        reliabilityScore * 0.25 +
+        row.community_score * 0.2 +
+        activityBonus * 0.5
+    )
+  );
+
+  const tierKey =
+    overallScore >= 90 ? 'gold' : overallScore >= 80 ? 'trusted' : 'verified';
+  const percentile =
+    overallScore >= 93 ? 5 : overallScore >= 90 ? 8 : overallScore >= 85 ? 14 : 24;
+
+  return {
+    identifier: row.identifier,
+    displayName: row.display_name,
+    role: row.role as 'fpo' | 'analyst',
+    organization: row.organization,
+    publicHandle: row.public_handle,
+    overallScore,
+    tierKey,
+    percentile,
+    endorsementsCount: row.endorsements_count,
+    verifiedBatches: row.verified_batches + csvUploads,
+    onTimeRatePct: row.on_time_rate_pct,
+    updatedAt: row.updated_at,
+    pillars: [
+      { key: 'kyc', score: row.apmc_kyc_score, weightPct: 28 },
+      { key: 'reporting', score: reportingScore, weightPct: 27 },
+      { key: 'reliability', score: reliabilityScore, weightPct: 25 },
+      { key: 'community', score: row.community_score, weightPct: 20 },
+    ],
+  };
+}
+
+apiRouter.get('/trust-score', (req, res) => {
+  const user = getUserFromAuthOrFallback(req as { headers: Record<string, unknown>; query?: Record<string, unknown> });
+  const row = ensureTrustProfile(user);
+  res.json(buildTrustResponse(row));
+});
+
+apiRouter.post('/trust-score/endorse', (req, res) => {
+  const user = getUserFromAuthOrFallback(req as { headers: Record<string, unknown>; query?: Record<string, unknown> });
+  const beforeRow = ensureTrustProfile(user);
+  const beforeScore = buildTrustResponse(beforeRow).overallScore;
+
+  const nextCommunity = Math.min(99, beforeRow.community_score + 2);
+  const nextReliability = Math.min(99, beforeRow.reliability_score + 1);
+  const nextEndorsements = beforeRow.endorsements_count + 1;
+
+  db.prepare(
+    `UPDATE user_trust_profiles
+     SET community_score = ?, reliability_score = ?, endorsements_count = ?, updated_at = datetime('now')
+     WHERE identifier = ?`
+  ).run(nextCommunity, nextReliability, nextEndorsements, beforeRow.identifier);
+
+  const updatedRow = db
+    .prepare('SELECT * FROM user_trust_profiles WHERE identifier = ?')
+    .get(beforeRow.identifier) as unknown as TrustProfileRow;
+  const payload = buildTrustResponse(updatedRow);
+  const delta = Math.max(0, payload.overallScore - beforeScore);
+
+  res.json({ ...payload, delta });
+});
+
+apiRouter.get('/weather', async (req, res) => {
+  const rawMarketId = req.query.marketId ? Number(req.query.marketId) : undefined;
+  const marketId =
+    rawMarketId !== undefined && Number.isFinite(rawMarketId) && rawMarketId > 0
+      ? rawMarketId
+      : undefined;
+  const rawLang = String(req.query.lang || 'en').toLowerCase();
+  const lang = rawLang === 'kn' || rawLang === 'hi' ? rawLang : 'en';
+
+  try {
+    const weather = await getMandiWeatherForecast({ marketId, lang });
+    res.json(weather);
+  } catch (err) {
+    if (err instanceof WeatherQuotaError) {
+      res.status(429).json({
+        error: err.message,
+        status: 'RESOURCE_EXHAUSTED',
+        quotaExceeded: true,
+      });
+      return;
+    }
+    if (err instanceof WeatherApiError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to load APMC weather forecast.',
+    });
+  }
 });

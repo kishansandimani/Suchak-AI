@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { api, type AuthSession } from './lib/api.ts';
+import { api, type AuthSession, type TrustScoreProfile } from './lib/api.ts';
 import {
   getSpeechRecognitionCtor,
   getVoiceState,
@@ -22,6 +22,9 @@ import { DataExplorerView } from './components/DataExplorerView.tsx';
 import { ModelIntelligenceView } from './components/ModelIntelligenceView.tsx';
 import { SuchakChatbot } from './components/SuchakChatbot.tsx';
 import { CsvImportModal } from './components/CsvImportModal.tsx';
+import { TrustScoreModal, TrustScoreTopbarButton } from './components/PublicTrustScore.tsx';
+import { WeatherForecastView } from './components/WeatherForecastView.tsx';
+import { getProfileInitials, trOrganization, trProfileName, useI18n } from './lib/i18n.ts';
 
 export type SectionId =
   | 'dashboard'
@@ -30,32 +33,34 @@ export type SectionId =
   | 'supply'
   | 'recommend'
   | 'simulate'
+  | 'weather'
   | 'data'
   | 'models';
 
-const PRIMARY_NAV_ITEMS: Array<{ id: SectionId; label: string; icon: string }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
-  { id: 'crops', label: 'Crop Selection', icon: 'eco' },
-  { id: 'forecast', label: 'Price Forecast', icon: 'trending_up' },
-  { id: 'supply', label: 'Supply-Demand Analysis', icon: 'balance' },
-  { id: 'recommend', label: 'Market Recommendation', icon: 'route' },
-  { id: 'simulate', label: 'What-If Simulation', icon: 'calculate' },
+const PRIMARY_NAV_IDS: Array<{ id: SectionId; icon: string }> = [
+  { id: 'dashboard', icon: 'dashboard' },
+  { id: 'crops', icon: 'eco' },
+  { id: 'forecast', icon: 'trending_up' },
+  { id: 'supply', icon: 'balance' },
+  { id: 'recommend', icon: 'route' },
+  { id: 'simulate', icon: 'calculate' },
+  { id: 'weather', icon: 'partly_cloudy_day' },
 ];
 
-const UTILITY_NAV_ITEMS: Array<{ id: SectionId; label: string; icon: string }> = [
-  { id: 'data', label: 'Data Explorer', icon: 'table_chart' },
-  { id: 'models', label: 'Model Intelligence', icon: 'neurology' },
+const UTILITY_NAV_IDS: Array<{ id: SectionId; icon: string }> = [
+  { id: 'data', icon: 'table_chart' },
+  { id: 'models', icon: 'neurology' },
 ];
 
 const CROP_SEARCH_MAP: Array<{ keys: string[]; slug: string }> = [
-  { keys: ['tomato', 'ಟೊಮೆಟೊ', 'kolar'], slug: 'tomato' },
-  { keys: ['onion', 'ಈರುಳ್ಳಿ', 'hubballi', 'gadag'], slug: 'onion' },
-  { keys: ['potato', 'ಆಲೂಗಡ್ಡೆ', 'hassan'], slug: 'potato' },
-  { keys: ['maize', 'ಮೆಕ್ಕೆಜೋಳ', 'davanagere'], slug: 'maize' },
-  { keys: ['paddy', 'ಭತ್ತ', 'raichur', 'gangavathi'], slug: 'paddy' },
-  { keys: ['chilli', 'byadgi', 'ಮೆಣಸಿನಕಾಯಿ', 'haveri'], slug: 'chilli' },
-  { keys: ['ragi', 'ರಾಗಿ', 'tumakuru'], slug: 'ragi' },
-  { keys: ['areca', 'ಅಡಿಕೆ', 'arecanut'], slug: 'arecanut' },
+  { keys: ['tomato', 'ಟೊಮೆಟೊ', 'टमाटर', 'kolar'], slug: 'tomato' },
+  { keys: ['onion', 'ಈರುಳ್ಳಿ', 'प्याज', 'hubballi', 'gadag'], slug: 'onion' },
+  { keys: ['potato', 'ಆಲೂಗಡ್ಡೆ', 'आलू', 'hassan'], slug: 'potato' },
+  { keys: ['maize', 'ಮೆಕ್ಕೆಜೋಳ', 'मक्का', 'davanagere'], slug: 'maize' },
+  { keys: ['paddy', 'ಭತ್ತ', 'धान', 'raichur', 'gangavathi'], slug: 'paddy' },
+  { keys: ['chilli', 'byadgi', 'ಮೆಣಸಿನಕಾಯಿ', 'मिर्च', 'haveri'], slug: 'chilli' },
+  { keys: ['ragi', 'ರಾಗಿ', 'रागी', 'tumakuru'], slug: 'ragi' },
+  { keys: ['areca', 'ಅಡಿಕೆ', 'सुपारी', 'arecanut'], slug: 'arecanut' },
 ];
 
 export default function App() {
@@ -79,9 +84,26 @@ export default function App() {
     reply: string;
     isError?: boolean;
   } | null>(null);
+  const [trustProfile, setTrustProfile] = useState<TrustScoreProfile | null>(null);
+  const [trustLoading, setTrustLoading] = useState(false);
+  const [trustEndorsing, setTrustEndorsing] = useState(false);
+  const [trustPulseKey, setTrustPulseKey] = useState(0);
+  const [trustLastDelta, setTrustLastDelta] = useState<number | null>(null);
+  const [trustModalOpen, setTrustModalOpen] = useState(false);
+  const [trustToast, setTrustToast] = useState<string | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
 
   const voice = useVoiceState();
+  const { t } = useI18n();
   const cmdRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    };
+  }, []);
 
   useEffect(() => {
     const savedToken =
@@ -94,7 +116,9 @@ export default function App() {
       .getSession(savedToken)
       .then((res) => {
         setAuthSession({ token: savedToken, user: res.user });
-        setVoiceLanguage(res.user.preferredLang);
+        if (!localStorage.getItem('suchak_lang')) {
+          setVoiceLanguage(res.user.preferredLang);
+        }
       })
       .catch(() => {
         localStorage.removeItem('suchak_auth_token');
@@ -118,7 +142,31 @@ export default function App() {
         if (res.kpis.latestDate) setLatestSyncDate(res.kpis.latestDate);
       })
       .catch(() => {});
+
+    setTrustLoading(true);
+    api
+      .fetchTrustScore(authSession.token)
+      .then((profile) => setTrustProfile(profile))
+      .catch(() => {})
+      .finally(() => setTrustLoading(false));
   }, [authSession, refreshKey]);
+
+  const handleEndorseTrust = async () => {
+    if (!authSession || trustEndorsing) return;
+    setTrustEndorsing(true);
+    try {
+      const updated = await api.endorseTrustScore(authSession.token);
+      setTrustProfile(updated);
+      setTrustLastDelta(updated.delta);
+      setTrustPulseKey((k) => k + 1);
+      setTrustToast(t.trust.endorseSuccess(updated.delta));
+      window.setTimeout(() => setTrustToast(null), 2600);
+    } catch {
+      // ignore gracefully
+    } finally {
+      setTrustEndorsing(false);
+    }
+  };
 
   const handleSignOut = async () => {
     cmdRecognitionRef.current?.stop();
@@ -150,7 +198,7 @@ export default function App() {
 
     if (lower.includes('stop') || lower.includes('quiet') || lower.includes('silence')) {
       stopSuchakVoice();
-      setCmdBanner({ heard: clean, reply: 'Stopped SUCHAK voice output.' });
+      setCmdBanner({ heard: clean, reply: t.topbar.stoppedVoice });
       return;
     }
 
@@ -160,14 +208,15 @@ export default function App() {
     }
 
     const navRoutes: Array<{ tab: SectionId; keys: string[]; title: string }> = [
-      { tab: 'forecast', keys: ['forecast', 'predict', 'prediction', 'outlook'], title: 'Price Forecast' },
-      { tab: 'crops', keys: ['crop', 'selection', 'explore market', 'apmc'], title: 'Crop Selection' },
-      { tab: 'supply', keys: ['supply', 'demand', 'alert', 'oversupply', 'shortage'], title: 'Supply-Demand Analysis' },
-      { tab: 'recommend', keys: ['recommend', 'best market', 'best mandi', 'net return', 'profit'], title: 'Market Recommendation' },
-      { tab: 'simulate', keys: ['simulate', 'simulation', 'what if', 'shock'], title: 'What-If Simulation' },
-      { tab: 'data', keys: ['data explorer', 'records', 'csv', 'table'], title: 'Data Explorer' },
-      { tab: 'models', keys: ['model', 'backtest', 'holdout', 'accuracy', 'mape'], title: 'Model Intelligence' },
-      { tab: 'dashboard', keys: ['dashboard', 'overview', 'home'], title: 'Dashboard' },
+      { tab: 'weather', keys: ['weather', 'rain', 'climate', 'temperature', 'ಹವಾಮಾನ', 'ಮಳೆ', 'मौसम', 'बारिश'], title: t.nav.weather },
+      { tab: 'forecast', keys: ['forecast', 'predict', 'prediction', 'outlook'], title: t.nav.forecast },
+      { tab: 'crops', keys: ['crop', 'selection', 'explore market', 'apmc'], title: t.nav.crops },
+      { tab: 'supply', keys: ['supply', 'demand', 'alert', 'oversupply', 'shortage'], title: t.nav.supply },
+      { tab: 'recommend', keys: ['recommend', 'best market', 'best mandi', 'net return', 'profit'], title: t.nav.recommend },
+      { tab: 'simulate', keys: ['simulate', 'simulation', 'what if', 'shock'], title: t.nav.simulate },
+      { tab: 'data', keys: ['data explorer', 'records', 'csv', 'table'], title: t.nav.data },
+      { tab: 'models', keys: ['model', 'backtest', 'holdout', 'accuracy', 'mape'], title: t.nav.models },
+      { tab: 'dashboard', keys: ['dashboard', 'overview', 'home'], title: t.nav.dashboard },
     ];
 
     const matchedRoute = navRoutes.find((r) => r.keys.some((k) => lower.includes(k)));
@@ -179,7 +228,7 @@ export default function App() {
 
     if (lower.includes('assistant') || lower.includes('chatbot')) {
       setChatOpen(true);
-      const reply = 'Opening SUCHAK AI Assistant.';
+      const reply = t.topbar.openingAssistant;
       setCmdBanner({ heard: clean, reply });
       void speakSuchakVoice(reply, voice.language, 'global-cmd-reply');
       return;
@@ -200,8 +249,8 @@ export default function App() {
         setForecastMarketId(undefined);
       }
       const note = cropMatch
-        ? `Opening ${matchedRoute.title} for ${cropMatch.slug}.`
-        : `Opening ${matchedRoute.title}.`;
+        ? `${matchedRoute.title} (${cropMatch.slug})`
+        : matchedRoute.title;
       setCmdBanner({ heard: clean, reply: note });
       window.setTimeout(() => {
         const nextSummary = getVoiceState().activePageSummary;
@@ -239,14 +288,14 @@ export default function App() {
       const summary = getVoiceState().activePageSummary;
       if (summary) {
         setCmdBanner({
-          heard: 'Microphone unavailable — reading active page summary',
+          heard: t.topbar.micFallbackHeard,
           reply: summary,
         });
         void speakSuchakVoice(summary, voice.language, 'global-page-summary');
       } else {
         setCmdBanner({
-          heard: 'Voice Command',
-          reply: 'Browser SpeechRecognition is unavailable here. Use any Speak button or open SUCHAK AI.',
+          heard: t.topbar.voiceCmdLabel,
+          reply: t.topbar.voiceUnavailable,
           isError: true,
         });
       }
@@ -264,20 +313,17 @@ export default function App() {
       let finalTranscript = '';
       rec.onresult = (ev) => {
         const last = ev.results[ev.results.length - 1];
-        const t = last?.[0]?.transcript?.trim() || '';
-        if (t) {
-          finalTranscript = t;
-          setCmdBanner({ heard: t, reply: 'Listening...' });
+        const transcript = last?.[0]?.transcript?.trim() || '';
+        if (transcript) {
+          finalTranscript = transcript;
+          setCmdBanner({ heard: transcript, reply: `${t.topbar.listening}: ${transcript}` });
         }
       };
       rec.onerror = (ev) => {
         setCmdListening(false);
         setCmdBanner({
-          heard: 'Voice Command',
-          reply:
-            ev.error === 'not-allowed'
-              ? 'Microphone access denied. You can still click Speak on any page.'
-              : `Voice command stopped (${ev.error || 'unavailable'}).`,
+          heard: t.topbar.voiceCmdLabel,
+          reply: ev.error === 'not-allowed' ? t.topbar.micDenied : `${ev.error || 'unavailable'}`,
           isError: true,
         });
       };
@@ -291,8 +337,8 @@ export default function App() {
       cmdRecognitionRef.current = rec;
       setCmdListening(true);
       setCmdBanner({
-        heard: 'Listening for command...',
-        reply: `Try "${VOICE_LOCALE_CONFIG[voice.language].sampleCommand}" or ask any APMC question.`,
+        heard: t.topbar.listeningCmd,
+        reply: `${t.topbar.trySaying} "${VOICE_LOCALE_CONFIG[voice.language].sampleCommand}"`,
       });
       rec.start();
     } catch {
@@ -308,7 +354,7 @@ export default function App() {
     const summary = getVoiceState().activePageSummary;
     if (!summary) return;
     setCmdBanner({
-      heard: 'Speak Active View',
+      heard: t.topbar.speakActiveView,
       reply: summary,
     });
     void speakSuchakVoice(summary, voice.language, 'global-page-summary');
@@ -317,7 +363,7 @@ export default function App() {
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-dark-surface flex items-center justify-center text-dark-on-surface text-sm">
-        Restoring SUCHAK session...
+        {t.restoringSession}
       </div>
     );
   }
@@ -334,12 +380,9 @@ export default function App() {
     );
   }
 
-  const initials = authSession.user.displayName
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const localizedDisplayName = trProfileName(authSession.user.displayName, voice.language);
+  const localizedOrganization = trOrganization(authSession.user.organization, voice.language);
+  const initials = getProfileInitials(authSession.user.displayName, voice.language);
 
   return (
     <div className="min-h-screen bg-dark-surface text-dark-on-surface font-body antialiased flex flex-col lg:flex-row relative">
@@ -395,7 +438,7 @@ export default function App() {
                     SUCHAK
                   </span>
                   <span className="font-label text-label-sm text-dark-primary uppercase tracking-wider mt-1">
-                    Agri Intelligence
+                    {t.brandSub}
                   </span>
                 </div>
               )}
@@ -403,7 +446,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
-              aria-label="Toggle sidebar"
+              aria-label={t.sidebar.toggleSidebar}
               className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors"
             >
               <span className="material-symbols-outlined text-[20px]">dock_to_right</span>
@@ -411,7 +454,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              aria-label="Close sidebar"
+              aria-label={t.sidebar.closeSidebar}
               className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT text-dark-on-surface-variant hover:text-dark-on-surface"
             >
               <span className="material-symbols-outlined text-[20px]">close</span>
@@ -420,8 +463,9 @@ export default function App() {
 
           {/* 6 Core Modules */}
           <nav aria-label="Primary" className="flex flex-col gap-1">
-            {PRIMARY_NAV_ITEMS.map((item) => {
+            {PRIMARY_NAV_IDS.map((item) => {
               const isActive = activeTab === item.id;
+              const label = t.nav[item.id];
               return (
                 <button
                   key={item.id}
@@ -431,7 +475,7 @@ export default function App() {
                     setMobileMenuOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  title={item.label}
+                  title={label}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-DEFAULT transition-all text-left ${
                     isActive
                       ? 'bg-gradient-to-r from-dark-primary-container/25 to-dark-secondary-container/20 text-dark-primary border border-dark-primary/30 shadow-sm'
@@ -446,7 +490,7 @@ export default function App() {
                       {item.icon}
                     </span>
                     {!sidebarCollapsed && (
-                      <span className="font-label text-label-lg whitespace-nowrap truncate">{item.label}</span>
+                      <span className="font-label text-label-lg whitespace-nowrap truncate">{label}</span>
                     )}
                   </span>
                   {item.id === 'supply' && alertCount > 0 && !sidebarCollapsed && (
@@ -460,8 +504,9 @@ export default function App() {
 
             <div className="my-2 border-t border-dark-outline-variant/50" />
 
-            {UTILITY_NAV_ITEMS.map((item) => {
+            {UTILITY_NAV_IDS.map((item) => {
               const isActive = activeTab === item.id;
+              const label = t.nav[item.id];
               return (
                 <button
                   key={item.id}
@@ -471,7 +516,7 @@ export default function App() {
                     setMobileMenuOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  title={item.label}
+                  title={label}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-DEFAULT transition-all text-left ${
                     isActive
                       ? 'bg-gradient-to-r from-dark-primary-container/25 to-dark-secondary-container/20 text-dark-primary border border-dark-primary/30 shadow-sm'
@@ -485,7 +530,7 @@ export default function App() {
                     {item.icon}
                   </span>
                   {!sidebarCollapsed && (
-                    <span className="font-label text-label-lg whitespace-nowrap truncate">{item.label}</span>
+                    <span className="font-label text-label-lg whitespace-nowrap truncate">{label}</span>
                   )}
                 </button>
               );
@@ -497,9 +542,9 @@ export default function App() {
         <div className="p-4 border-t border-dark-outline-variant/60 flex flex-col gap-2.5">
           {!sidebarCollapsed && (
             <div className="rounded-md bg-dark-surface-container p-3 border border-dark-outline-variant/60">
-              <p className="font-label text-label-sm text-dark-on-surface">Karnataka APMC Feed</p>
+              <p className="font-label text-label-sm text-dark-on-surface">{t.sidebar.feedTitle}</p>
               <p className="font-body text-body-sm text-dark-primary mt-0.5">
-                SQLite + Ridge/Holt ML
+                {t.sidebar.feedSub}
               </p>
             </div>
           )}
@@ -509,7 +554,7 @@ export default function App() {
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container text-dark-primary hover:bg-dark-surface-container-high text-xs font-medium"
           >
             <span className="material-symbols-outlined text-[17px]">upload_file</span>
-            {!sidebarCollapsed && <span>Import APMC CSV</span>}
+            {!sidebarCollapsed && <span>{t.sidebar.importCsv}</span>}
           </button>
           <button
             type="button"
@@ -517,7 +562,7 @@ export default function App() {
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-DEFAULT text-dark-on-surface-variant hover:text-dark-error hover:bg-dark-error-container/40 text-xs font-medium transition-colors"
           >
             <span className="material-symbols-outlined text-[17px]">logout</span>
-            {!sidebarCollapsed && <span>Sign Out</span>}
+            {!sidebarCollapsed && <span>{t.sidebar.signOut}</span>}
           </button>
         </div>
       </aside>
@@ -525,6 +570,22 @@ export default function App() {
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
         {/* Top Utility Header */}
+        {gmpQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
         <header className="sticky top-0 z-20 bg-dark-surface-container-low/95 backdrop-blur-sm border-b border-dark-outline-variant/60 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-1 min-w-[200px] max-w-md">
             <button
@@ -546,7 +607,7 @@ export default function App() {
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search crop, district, or APMC (Enter)..."
+                placeholder={t.topbar.searchPlaceholder}
                 aria-label="Global search"
                 className="w-full rounded-DEFAULT border border-dark-outline-variant bg-dark-surface-container pl-10 pr-3.5 py-2 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/25"
               />
@@ -561,7 +622,7 @@ export default function App() {
                 onClick={handleGlobalVoiceCommandToggle}
                 disabled={cmdBusy}
                 aria-label={cmdListening ? 'Stop voice command' : 'Start voice command'}
-                title="Speak a navigation command or market question"
+                title={t.topbar.voiceCmd}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-label font-semibold transition-all ${
                   cmdListening
                     ? 'bg-dark-error-container text-dark-on-error-container animate-pulse'
@@ -572,7 +633,7 @@ export default function App() {
                   {cmdListening ? 'stop_circle' : 'mic'}
                 </span>
                 <span className="hidden sm:inline">
-                  {cmdListening ? 'Listening' : cmdBusy ? 'Thinking' : 'Voice Cmd'}
+                  {cmdListening ? t.topbar.listening : cmdBusy ? t.topbar.thinking : t.topbar.voiceCmd}
                 </span>
               </button>
 
@@ -580,8 +641,8 @@ export default function App() {
                 type="button"
                 onClick={handleSpeakActivePage}
                 disabled={!voice.activePageSummary}
-                aria-label="Speak active page summary"
-                title="Read active view summary aloud"
+                aria-label={t.topbar.speakPage}
+                title={t.topbar.speakPage}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-label font-medium transition-colors disabled:opacity-40 ${
                   voice.status !== 'idle' && voice.activeId === 'global-page-summary'
                     ? 'bg-dark-error-container text-dark-on-error-container'
@@ -597,18 +658,19 @@ export default function App() {
                 </span>
                 <span className="hidden md:inline">
                   {voice.status !== 'idle' && voice.activeId === 'global-page-summary'
-                    ? 'Stop'
-                    : 'Speak Page'}
+                    ? t.topbar.stop
+                    : t.topbar.speakPage}
                 </span>
               </button>
 
-              <div className="hidden xl:flex items-center gap-0.5 pl-1 border-l border-dark-outline-variant/60">
+              <div className="flex items-center gap-0.5 pl-1 border-l border-dark-outline-variant/60" role="group" aria-label="Interface language">
                 {(['en', 'kn', 'hi'] as const).map((code) => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={voice.language === code}
                     onClick={() => setVoiceLanguage(code)}
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
                       voice.language === code
                         ? 'bg-dark-primary-container/25 text-dark-primary'
                         : 'text-dark-on-surface-variant hover:text-dark-on-surface'
@@ -622,7 +684,7 @@ export default function App() {
 
             <span className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant/60 text-dark-on-surface">
               <span className="material-symbols-outlined text-dark-primary text-[16px]">location_on</span>
-              <span className="font-label text-label-md">Karnataka · 15 Districts</span>
+              <span className="font-label text-label-md">{t.topbar.karnatakaDistricts}</span>
             </span>
 
             <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success-container text-on-success-container">
@@ -644,16 +706,21 @@ export default function App() {
               )}
             </button>
 
+            <TrustScoreTopbarButton
+              profile={trustProfile}
+              onClick={() => setTrustModalOpen(true)}
+            />
+
             <div className="flex items-center gap-2.5 pl-2 border-l border-dark-outline-variant/60">
               <div className="w-9 h-9 rounded-full bg-gradient-to-br from-dark-primary-container to-secondary-70 text-dark-on-primary font-headline font-bold text-xs flex items-center justify-center shrink-0">
                 {initials}
               </div>
               <div className="hidden sm:flex flex-col">
                 <span className="font-label text-label-md text-dark-on-surface leading-tight">
-                  {authSession.user.displayName}
+                  {localizedDisplayName}
                 </span>
                 <span className="font-body text-body-sm text-dark-on-surface-variant leading-tight">
-                  {authSession.user.organization}
+                  {localizedOrganization}
                 </span>
               </div>
             </div>
@@ -687,7 +754,7 @@ export default function App() {
                   onClick={stopSuchakVoice}
                   className="px-2.5 py-1 rounded-DEFAULT bg-dark-error-container text-dark-on-error-container font-semibold"
                 >
-                  Stop Audio
+                  {t.topbar.stopAudio}
                 </button>
               )}
               <button
@@ -720,6 +787,13 @@ export default function App() {
                   userName={authSession.user.displayName}
                   onSelectCrop={(slug) => setSelectedCropSlug(slug)}
                   onNavigate={(tab) => setActiveTab(tab)}
+                  trustProfile={trustProfile}
+                  trustLoading={trustLoading}
+                  trustEndorsing={trustEndorsing}
+                  trustPulseKey={trustPulseKey}
+                  trustLastDelta={trustLastDelta}
+                  onEndorseTrust={() => void handleEndorseTrust()}
+                  onOpenTrustModal={() => setTrustModalOpen(true)}
                 />
               )}
               {activeTab === 'crops' && (
@@ -770,6 +844,9 @@ export default function App() {
                   onSelectCrop={(slug) => setSelectedCropSlug(slug)}
                 />
               )}
+              {activeTab === 'weather' && (
+                <WeatherForecastView initialMarketId={forecastMarketId} />
+              )}
               {activeTab === 'data' && (
                 <DataExplorerView onImported={() => setRefreshKey((k) => k + 1)} />
               )}
@@ -790,9 +867,7 @@ export default function App() {
       {/* Cute SUCHAK AI Chatbot & Voice Drawer */}
       <SuchakChatbot
         isOpen={chatOpen}
-        activeSectionLabel={
-          [...PRIMARY_NAV_ITEMS, ...UTILITY_NAV_ITEMS].find((i) => i.id === activeTab)?.label || 'Overview'
-        }
+        activeSectionLabel={t.nav[activeTab]}
         onClose={() => setChatOpen(false)}
         onOpen={() => setChatOpen(true)}
       />
@@ -802,6 +877,17 @@ export default function App() {
         isOpen={csvOpen}
         onClose={() => setCsvOpen(false)}
         onImported={() => setRefreshKey((k) => k + 1)}
+      />
+
+      {/* Public Trust Score Credential Modal */}
+      <TrustScoreModal
+        isOpen={trustModalOpen}
+        profile={trustProfile}
+        endorsing={trustEndorsing}
+        pulseKey={trustPulseKey}
+        toastMessage={trustToast}
+        onClose={() => setTrustModalOpen(false)}
+        onEndorse={() => void handleEndorseTrust()}
       />
     </div>
   );
