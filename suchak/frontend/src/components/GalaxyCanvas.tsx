@@ -326,7 +326,7 @@ export function GalaxyCanvas({
       gl.uniform1f(u.uRepulsionStrength, 2);
       gl.uniform1f(u.uMouseActiveFactor, state.active);
       gl.uniform1f(u.uAutoCenterRepulsion, 0);
-      gl.uniform1i(u.uLayers, 4);
+      gl.uniform1i(u.uLayers, 2);
       gl.uniform3fv(u.uColors, colors);
       gl.uniform1i(u.uColorCount, palette.length);
       gl.uniform1f(u.uWarp, state.boost);
@@ -338,17 +338,26 @@ export function GalaxyCanvas({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererStr = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '') : '';
+    const isSoftwareRenderer = /swiftshader|llvmpipe|software/i.test(rendererStr);
+
     const frame = (now: number) => {
       raf = 0;
       if (!visible || document.hidden) return;
-      const dt = last ? Math.min(0.05, Math.max(0.0005, (now - last) / 1000)) : 1 / 60;
+      if (last && now - last < (isSoftwareRenderer ? 120 : 32)) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = last ? Math.min(0.05, Math.max(0.0005, (now - last) / 1000)) : 1 / 30;
       last = now;
-      const motion = reduce ? 0 : 1;
-      if (!reduce && state.reveal < 1) {
+      const motion = reduce || isSoftwareRenderer ? 0 : 1;
+      if (!reduce && !isSoftwareRenderer && state.reveal < 1) {
         state.reveal = Math.min(1, state.reveal + dt / INTRO_SECONDS);
         state.boost = Math.max(state.boost, Math.pow(1 - state.reveal, 2) * 1.4);
       } else {
         state.reveal = 1;
+        if (isSoftwareRenderer) state.boost = 0;
       }
       const flight = 0.05;
       state.time += dt * motion;
@@ -358,7 +367,7 @@ export function GalaxyCanvas({
       state.boost *= Math.exp(-dt * 1.3);
       if (state.boost < 0.001) state.boost = 0;
       const follow = 1 - Math.exp(-dt / 0.325);
-      const engaged = pointer.inside && !reduce;
+      const engaged = pointer.inside && !reduce && !isSoftwareRenderer;
       if (engaged) {
         state.mx += (pointer.x - state.mx) * follow;
         state.my += (pointer.y - state.my) * follow;
@@ -375,15 +384,20 @@ export function GalaxyCanvas({
     };
 
     const wake = () => {
+      if (isSoftwareRenderer) return;
       if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
 
     const resize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = isSoftwareRenderer ? 0.5 : Math.min(window.devicePixelRatio || 1, 1);
       canvas.width = Math.max(1, Math.round(width * ratio));
       canvas.height = Math.max(1, Math.round(height * ratio));
+      if (isSoftwareRenderer) {
+        state.reveal = 1;
+        state.boost = 0;
+      }
       render();
       wake();
     };
@@ -438,7 +452,7 @@ export function GalaxyCanvas({
       ref={containerRef}
       className="galaxy-container"
       aria-hidden="true"
-      style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'auto' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}
     />
   );
 }

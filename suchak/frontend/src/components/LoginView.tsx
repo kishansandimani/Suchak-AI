@@ -218,18 +218,24 @@ export function LoginView({ onAuthenticated }: { onAuthenticated: (session: Auth
     }
   };
 
-  const performLogin = async (overrideRole?: RoleType, overrideIdentifier?: string) => {
+  const performLogin = async (
+    overrideRole?: RoleType,
+    overrideIdentifier?: string,
+    isDemo = false
+  ) => {
     setSubmitting(true);
     setStatus(null);
     const activeRole = overrideRole ?? role;
     const activeId = overrideIdentifier ?? identifier;
+    const activeMethod = isDemo ? 'password' : authMethod;
+    const activePassword = isDemo ? 'Suchak@2026' : password;
 
     try {
       const session = await api.login({
         identifier: activeId,
         role: activeRole,
-        authMethod,
-        password,
+        authMethod: activeMethod,
+        password: activePassword,
         otp: otpDigits.join(''),
         language: lang,
       });
@@ -269,7 +275,7 @@ export function LoginView({ onAuthenticated }: { onAuthenticated: (session: Auth
 
       <div className="relative z-10 min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8 pointer-events-none">
         <main className="w-full max-w-md pointer-events-auto">
-          <div className="suchak-card-enhanced rounded-xl bg-dark-surface-container-low/92 backdrop-blur-md border border-dark-outline-variant/60 shadow-lg overflow-hidden">
+          <div className="suchak-card-enhanced rounded-xl bg-dark-surface-container-low/95 border border-dark-outline-variant/60 shadow-lg overflow-hidden">
             <section className="p-7 sm:p-8 flex flex-col justify-between gap-6 bg-gradient-to-b from-dark-surface-container-low/95 to-dark-surface-container-lowest/95 relative">
               <div className="flex flex-col gap-5">
                 {/* Compact Brand & Language Row */}
@@ -654,7 +660,9 @@ export function LoginView({ onAuthenticated }: { onAuthenticated: (session: Auth
                         disabled={submitting}
                         onClick={() => {
                           handleRoleSwitch('fpo');
-                          void performLogin('fpo', 'raghavendra.k@kalaburagi-fpo.in');
+                          setAuthMethod('password');
+                          setPassword('Suchak@2026');
+                          void performLogin('fpo', 'raghavendra.k@kalaburagi-fpo.in', true);
                         }}
                         className="px-2.5 py-1 rounded-full bg-dark-primary-container/15 border border-dark-primary/30 text-dark-primary hover:bg-dark-primary-container/25 text-[11px] font-medium transition-colors"
                       >
@@ -665,7 +673,9 @@ export function LoginView({ onAuthenticated }: { onAuthenticated: (session: Auth
                         disabled={submitting}
                         onClick={() => {
                           handleRoleSwitch('analyst');
-                          void performLogin('analyst', 'ananya.rao@suchak-analytics.in');
+                          setAuthMethod('password');
+                          setPassword('Suchak@2026');
+                          void performLogin('analyst', 'ananya.rao@suchak-analytics.in', true);
                         }}
                         className="px-2.5 py-1 rounded-full bg-dark-secondary-container/15 border border-dark-secondary/30 text-dark-secondary hover:bg-dark-secondary-container/25 text-[11px] font-medium transition-colors"
                       >

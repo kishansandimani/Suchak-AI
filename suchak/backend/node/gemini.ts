@@ -3,7 +3,7 @@ import { db } from './db.ts';
 import { computeSupplyDemandAnalysis, recommendBestMarkets, runWhatIfSimulation } from './analytics.ts';
 import { generateCropForecast } from './ml.ts';
 
-function buildGroundedContext(userMessage: string): string {
+function buildGroundedSnapshot(userMessage: string) {
   const lower = userMessage.toLowerCase();
 
   // 1. Latest crop prices across Karnataka markets
@@ -101,37 +101,121 @@ function buildGroundedContext(userMessage: string): string {
     }
   }
 
-  return JSON.stringify(
-    {
-      cropCatalogCounts: cropsCatalog,
-      latestMarketPrices: latestRows,
-      activeSupplyDemandAlerts: topAlerts,
-      shortTermForecasts7d: forecastsSummary.map((f) => ({
-        crop: f.cropName,
-        market: f.marketName,
-        latestDate: f.latestActualDate,
-        latestModalPrice: f.latestActualPrice,
-        projectedDay7Price: f.nextPeriodExpectedPrice,
-        expectedRange: f.nextPeriodMin && f.nextPeriodMax ? `₹${f.nextPeriodMin}–₹${f.nextPeriodMax}/qtl` : null,
-        selectedModel: f.selectedModel,
-        isExperimental: f.isExperimental,
-        experimentalReason: f.experimentalReason,
-        explanation: f.explanation,
-      })),
-      netReturnRecommendations15Qtl: recommendationsSummary.map((rec) => ({
-        crop: rec.cropName,
-        originDistrict: rec.originDistrictName,
-        topMarket: rec.recommendations[0]?.marketName,
-        expectedNetReturn: rec.recommendations[0]?.expectedNetReturn,
-        modalPrice: rec.recommendations[0]?.modalPrice,
-        transportCost: rec.recommendations[0]?.transportCost,
-        reason: rec.recommendationReason,
-      })),
-      simulationSnippet,
-    },
-    null,
-    2
-  );
+  return {
+    snapshotJson: JSON.stringify(
+      {
+        cropCatalogCounts: cropsCatalog,
+        latestMarketPrices: latestRows,
+        activeSupplyDemandAlerts: topAlerts,
+        shortTermForecasts7d: forecastsSummary.map((f) => ({
+          crop: f.cropName,
+          market: f.marketName,
+          latestDate: f.latestActualDate,
+          latestModalPrice: f.latestActualPrice,
+          projectedDay7Price: f.nextPeriodExpectedPrice,
+          expectedRange: f.nextPeriodMin && f.nextPeriodMax ? `₹${f.nextPeriodMin}–₹${f.nextPeriodMax}/qtl` : null,
+          selectedModel: f.selectedModel,
+          isExperimental: f.isExperimental,
+          experimentalReason: f.experimentalReason,
+          explanation: f.explanation,
+        })),
+        netReturnRecommendations15Qtl: recommendationsSummary.map((rec) => ({
+          crop: rec.cropName,
+          originDistrict: rec.originDistrictName,
+          topMarket: rec.recommendations[0]?.marketName,
+          expectedNetReturn: rec.recommendations[0]?.expectedNetReturn,
+          modalPrice: rec.recommendations[0]?.modalPrice,
+          transportCost: rec.recommendations[0]?.transportCost,
+          reason: rec.recommendationReason,
+        })),
+        simulationSnippet,
+      },
+      null,
+      2
+    ),
+    cropsCatalog,
+    latestRows,
+    focusSlugs,
+    topAlerts,
+    forecastsSummary,
+    recommendationsSummary,
+    simulationSnippet,
+  };
+}
+
+function buildLocalGroundedReply(
+  userMessage: string,
+  language: 'en' | 'kn' | 'hi',
+  ctx: ReturnType<typeof buildGroundedSnapshot>
+): string {
+  const lower = userMessage.toLowerCase();
+  const primarySlug = ctx.focusSlugs[0] || 'tomato';
+  const focusCatalog = ctx.cropsCatalog.find((c) => c.slug === primarySlug);
+
+  if (focusCatalog && focusCatalog.record_count === 0) {
+    if (language === 'kn') {
+      return `${focusCatalog.name} (${focusCatalog.kannada_name}) ಗೆ ಪ್ರಸ್ತುತ SUCHAK ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ 0 ಮಾರುಕಟ್ಟೆ ದಾಖಲೆಗಳಿವೆ. ದಯವಿಟ್ಟು CSV ಆಮದು ಮೂಲಕ ಪರಿಶೀಲಿಸಿದ Agmarknet ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.`;
+    }
+    if (language === 'hi') {
+      return `${focusCatalog.name} के लिए SUCHAK डेटाबेस में अभी 0 बाज़ार रिकॉर्ड उपलब्ध हैं। विश्लेषण के लिए कृपया CSV आयात से सत्यापित Agmarknet डेटा अपलोड करें।`;
+    }
+    return `${focusCatalog.name} currently has 0 market records loaded in SUCHAK. Upload a verified Agmarknet CSV batch in Data Explorer to enable price benchmarks and forecasts.`;
+  }
+
+  const lines: string[] = [];
+
+  if (ctx.simulationSnippet) {
+    lines.push(ctx.simulationSnippet.trim());
+  }
+
+  if (lower.includes('alert') || lower.includes('oversupply') || lower.includes('shortage') || lower.includes('आवक') || lower.includes('अलर्ट')) {
+    const alertLines = ctx.topAlerts.slice(0, 4).map(
+      (a) =>
+        `• ${a.cropName} @ ${a.marketName} (${a.districtName}): ${a.imbalanceStatus} [${a.riskLevel} risk] — Modal ₹${a.latestModalPrice}/qtl, Arrivals ${a.arrivalQtl} qtl (${a.arrivalChangePct >= 0 ? '+' : ''}${a.arrivalChangePct}% vs baseline; demand is an estimated proxy).`
+    );
+    if (alertLines.length > 0) {
+      lines.push(
+        language === 'kn'
+          ? `ಸಕ್ರಿಯ ಪೂರೈಕೆ-ಬೇಡಿಕೆ ಎಚ್ಚರಿಕೆಗಳು (ಅಂದಾಜು ಬೇಡಿಕೆ ಸೂಚ್ಯಂಕ):\n${alertLines.join('\n')}`
+          : language === 'hi'
+          ? `सक्रिय आपूर्ति-मांग अलर्ट (अनुमानित मांग प्रॉक्सी):\n${alertLines.join('\n')}`
+          : `Active Supply-Demand Alerts (demand uses estimated proxy):\n${alertLines.join('\n')}`
+      );
+    }
+  }
+
+  const focusPrices = ctx.latestRows.filter((r) => ctx.focusSlugs.includes(r.slug)).slice(0, 4);
+  if (focusPrices.length > 0) {
+    const priceLines = focusPrices.map(
+      (r) =>
+        `• ${r.crop_name} @ ${r.market_name} (${r.price_date}): Modal ₹${r.modal_price}/qtl (Min ₹${r.min_price} – Max ₹${r.max_price}), Arrivals ${r.arrivals_qtl} qtl [Reference Benchmark].`
+    );
+    lines.push(
+      language === 'kn'
+        ? `ಪ್ರಸ್ತುತ ಕರ್ನಾಟಕ APMC ಬೆಲೆಗಳು:\n${priceLines.join('\n')}`
+        : language === 'hi'
+        ? `वर्तमान कर्नाटक APMC भाव:\n${priceLines.join('\n')}`
+        : `Latest Karnataka APMC Benchmarks:\n${priceLines.join('\n')}`
+    );
+  }
+
+  const fc = ctx.forecastsSummary[0];
+  if (fc && (lower.includes('forecast') || lower.includes('predict') || lower.includes('week') || lower.includes('मुन्सू') || lower.includes('पूर्वानुमान') || lower.includes('ಮುನ್ಸೂಚನೆ') || lines.length < 2)) {
+    const expTag = fc.isExperimental ? ' (Experimental — sparse history)' : '';
+    lines.push(
+      `7-Day Forecast Estimate${expTag} (${fc.cropName} @ ${fc.marketName}, ${fc.selectedModel}): Latest ₹${fc.latestActualPrice}/qtl (${fc.latestActualDate}) → Projected Day 7 ₹${fc.nextPeriodExpectedPrice}/qtl (Range ₹${fc.nextPeriodMin}–₹${fc.nextPeriodMax}/qtl).`
+    );
+  }
+
+  const rec = ctx.recommendationsSummary[0];
+  if (rec && rec.recommendations[0] && (lower.includes('better') || lower.includes('best') || lower.includes('market') || lower.includes('mandi') || lower.includes('sell') || lower.includes('मंडी') || lower.includes('ಮಾರುಕಟ್ಟೆ') || lower.includes('profit'))) {
+    const top = rec.recommendations[0];
+    lines.push(
+      `Best Net-Return Mandi (15 qtl from ${rec.originDistrictName}): ${top.marketName} (${top.districtName}) — Modal ₹${top.modalPrice}/qtl, Transport ₹${top.transportCost}, Expected Net Return ₹${top.expectedNetReturn}.`
+    );
+  }
+
+  return lines.join('\n\n');
 }
 
 export async function askSuchakAssistant(params: {
@@ -139,9 +223,13 @@ export async function askSuchakAssistant(params: {
   language?: 'en' | 'kn' | 'hi';
   history?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }): Promise<{ reply: string; model: string }> {
+  const snapshot = buildGroundedSnapshot(params.message);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY is not configured in server environment secrets.');
+    return {
+      reply: buildLocalGroundedReply(params.message, params.language ?? 'en', snapshot),
+      model: 'suchak-grounded-local',
+    };
   }
 
   const ai = new GoogleGenAI({
@@ -153,7 +241,7 @@ export async function askSuchakAssistant(params: {
     },
   });
 
-  const groundedData = buildGroundedContext(params.message);
+  const groundedData = snapshot.snapshotJson;
   const langInstruction =
     params.language === 'kn'
       ? 'Respond primarily in natural Kannada (ಕನ್ನಡ), keeping crop names and ₹/qtl numbers clear.'
@@ -220,7 +308,11 @@ export async function synthesizeSuchakSpeech(params: {
 }): Promise<{ audioBase64: string; mimeType: string; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY is not configured in server environment secrets.');
+    return {
+      audioBase64: '',
+      mimeType: '',
+      model: 'browser-speech-fallback',
+    };
   }
 
   const ttsAi = new GoogleGenAI({

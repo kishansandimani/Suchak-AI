@@ -163,6 +163,11 @@ export async function speakSuchakVoice(
     const tts = await api.synthesizeSpeech({ text: clean, language: lang });
     if (playbackToken !== token) return;
 
+    if (!tts.audioBase64) {
+      speakWithBrowserFallback(clean, lang, activeId, token);
+      return;
+    }
+
     const audio = new Audio(`data:${tts.mimeType};base64,${tts.audioBase64}`);
     currentAudio = audio;
     audio.onplay = () => {
